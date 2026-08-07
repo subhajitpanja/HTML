@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Palace Builders — Memory Champions & Their Systems</title>
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   Palette: "memory theatre at night" — deep indigo hall, lit loci
+   ============================================================ */
+:root{
+  --ink:        #07040f;
+  --hall:       #150c33;
+  --hall-2:     #1e1147;
+  --loci:       #4fe3e0;   /* cyan  — the lit locus */
+  --rose:       #ff5da2;   /* magenta — the image */
+  --amber:      #ffc46b;   /* amber — the recall */
+  --text:       #ece8ff;
+  --text-dim:   #a79ecb;
+  --line:       rgba(232,227,255,.14);
+
+  --display: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --maxw: 1140px;
+  --pad: clamp(20px, 5vw, 64px);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+
+html{ scroll-behavior:smooth; overflow-x:hidden; }
+
+body{
+  margin:0;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: clamp(15px, 1.05vw, 17px);
+  line-height:1.7;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ============================================================
+   1. ANIMATED GRADIENT BACKGROUND (fixed, covers viewport)
+   Two oversized blob layers sit behind everything. They are
+   scaled to 180% so that translating/rotating them never
+   exposes an edge. Only transform + opacity animate, so the
+   compositor handles them on the GPU — no layout, no repaint.
+   ============================================================ */
+.bg{ position:fixed; inset:0; z-index:-2; overflow:hidden; background:
+     radial-gradient(120% 90% at 50% 0%, var(--hall-2) 0%, var(--hall) 45%, var(--ink) 100%); }
+
+.bg span{
+  position:absolute;
+  top:50%; left:50%;
+  width:180vmax; height:180vmax;
+  margin:-90vmax 0 0 -90vmax;
+  border-radius:50%;
+  will-change: transform, opacity;
+}
+.bg .b1{
+  background: radial-gradient(closest-side, rgba(79,227,224,.30), transparent 70%);
+  animation: drift-a 26s ease-in-out infinite;
+}
+.bg .b2{
+  background: radial-gradient(closest-side, rgba(255,93,162,.26), transparent 70%);
+  animation: drift-b 34s ease-in-out infinite;
+}
+.bg .b3{
+  background: radial-gradient(closest-side, rgba(255,196,107,.18), transparent 70%);
+  animation: drift-c 44s ease-in-out infinite;
+}
+@keyframes drift-a{
+  0%,100%{ transform: translate3d(-18%,-12%,0) scale(.75); opacity:.85; }
+  50%    { transform: translate3d(14%,10%,0)  scale(1.05); opacity:.55; }
+}
+@keyframes drift-b{
+  0%,100%{ transform: translate3d(20%,14%,0) scale(.9); opacity:.6; }
+  50%    { transform: translate3d(-16%,-8%,0) scale(1.15); opacity:.9; }
+}
+@keyframes drift-c{
+  0%,100%{ transform: translate3d(6%,22%,0) rotate(0deg) scale(.8); opacity:.5; }
+  50%    { transform: translate3d(-10%,-18%,0) rotate(180deg) scale(1.1); opacity:.8; }
+}
+
+/* faint grid = the floor plan of a palace */
+.grid-overlay{
+  position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.35;
+  background-image:
+    linear-gradient(rgba(232,227,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232,227,255,.05) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(80% 60% at 50% 20%, #000 20%, transparent 85%);
+  -webkit-mask-image: radial-gradient(80% 60% at 50% 20%, #000 20%, transparent 85%);
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.wrap{ width:100%; max-width:var(--maxw); margin-inline:auto; padding-inline:var(--pad); }
+
+section{ position:relative; padding-block: clamp(72px, 11vh, 140px); }
+
+.eyebrow{
+  font-family:var(--mono);
+  font-size:.72rem; letter-spacing:.28em; text-transform:uppercase;
+  color:var(--loci); margin:0 0 14px;
+}
+h2{
+  font-family:var(--display);
+  font-weight:400;
+  font-size: clamp(1.9rem, 4.4vw, 3.1rem);
+  line-height:1.1; letter-spacing:-.01em;
+  margin:0 0 18px;
+}
+h3{ font-family:var(--display); font-weight:400; font-size:clamp(1.25rem,2.4vw,1.6rem); margin:0 0 10px; }
+p{ margin:0 0 16px; color:var(--text-dim); max-width:68ch; }
+p strong{ color:var(--text); font-weight:600; }
+a{ color:var(--loci); }
+
+.lede{ font-size:1.08rem; color:#cdc6f0; }
+
+/* ============================================================
+   2. HERO — gradient heading via background-clip:text
+   ============================================================ */
+.hero{
+  min-height:100svh;
+  display:grid; place-items:center;
+  text-align:center;
+  padding-block: 12vh 8vh;
+}
+.hero-inner{ position:relative; z-index:2; }
+
+.kicker{
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.34em;
+  text-transform:uppercase; color:var(--text-dim);
+  display:inline-block; padding:8px 16px; margin-bottom:26px;
+  border:1px solid var(--line); border-radius:100px;
+  background:rgba(255,255,255,.03);
+}
+
+.hero h1{
+  font-family:var(--display);
+  font-weight:400;
+  font-size: clamp(2.7rem, 9vw, 6.4rem);
+  line-height:.98;
+  letter-spacing:-.03em;
+  margin:0 0 22px;
+
+  /* The gradient is 300% wide and slides across the glyphs.
+     background-position is the one property here that isn't
+     transform/opacity — it is paint-only and confined to the
+     text's own box, so it never triggers layout on the page. */
+  background-image: linear-gradient(100deg,
+      var(--loci) 0%, #b18cff 22%, var(--rose) 44%,
+      var(--amber) 62%, var(--loci) 84%, #b18cff 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: slide-fill 12s linear infinite;
+  will-change: background-position;
+}
+.hero h1 em{ font-style:italic; }
+@keyframes slide-fill{
+  from{ background-position:   0% 50%; }
+  to  { background-position: 300% 50%; }
+}
+
+.hero p{ margin-inline:auto; font-size:1.05rem; }
+
+.stats{
+  display:flex; flex-wrap:wrap; gap:28px 46px; justify-content:center;
+  margin-top:40px; font-family:var(--mono); font-size:.78rem;
+  letter-spacing:.06em; color:var(--text-dim);
+}
+.stats b{ display:block; font-size:1.5rem; color:var(--text); letter-spacing:-.02em; }
+
+.scroll-cue{
+  margin-top:56px; font-family:var(--mono); font-size:.68rem;
+  letter-spacing:.3em; text-transform:uppercase; color:var(--text-dim);
+  animation: bob 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes bob{ 0%,100%{ transform:translate3d(0,0,0);} 50%{ transform:translate3d(0,10px,0);} }
+
+/* ============================================================
+   5. FLOATING SVG CLIPART — transform-only ambient motion
+   ============================================================ */
+.clipart{ position:absolute; z-index:1; pointer-events:none; will-change:transform; opacity:.9; }
+.clipart svg{ display:block; }
+.c-card  { top:16%;  left:6%;  animation: float-1 9s ease-in-out infinite; }
+.c-key   { top:24%;  right:8%; animation: float-2 11s ease-in-out infinite; }
+.c-star  { bottom:20%; left:14%; animation: float-3 13s ease-in-out infinite; }
+.c-brain { bottom:26%; right:12%; animation: float-2 15s ease-in-out infinite; }
+.c-palace{ animation: float-1 12s ease-in-out infinite; }
+.c-deck  { animation: float-3 10s ease-in-out infinite; }
+@keyframes float-1{
+  0%,100%{ transform: translate3d(0,0,0) rotate(-8deg); }
+  50%    { transform: translate3d(14px,-26px,0) rotate(4deg); }
+}
+@keyframes float-2{
+  0%,100%{ transform: translate3d(0,0,0) rotate(6deg); }
+  50%    { transform: translate3d(-18px,-20px,0) rotate(-6deg); }
+}
+@keyframes float-3{
+  0%,100%{ transform: translate3d(0,0,0) scale(1); }
+  50%    { transform: translate3d(10px,-30px,0) scale(1.08); }
+}
+
+/* ============================================================
+   3. PARALLAX DECOR LAYERS
+   ============================================================ */
+.para{
+  position:absolute; z-index:0; pointer-events:none;
+  will-change: transform;
+  opacity:.5;
+}
+.para.ring{
+  width:min(52vw,520px); aspect-ratio:1; border-radius:50%;
+  border:1px solid rgba(79,227,224,.35);
+}
+.para.ring.r2{ border-color:rgba(255,93,162,.3); }
+.para.dotcol{ font-family:var(--mono); font-size:.7rem; color:rgba(232,227,255,.25); letter-spacing:.4em; }
+
+/* ============================================================
+   4. SVG PATH-DRAWING PIECE
+   ============================================================ */
+.figure{ display:grid; grid-template-columns: 1fr; gap:40px; align-items:center; }
+@media(min-width:900px){ .figure{ grid-template-columns: 1.05fr .95fr; gap:64px; } }
+
+.draw-stage{ position:relative; }
+.draw-stage svg{ width:100%; height:auto; display:block; overflow:visible; }
+
+/* Every animated path declares pathLength="1", which normalises its
+   real length to 1 unit. That lets one CSS rule drive paths of wildly
+   different lengths: dash = 1 (a single dash as long as the path),
+   offset = 1 (the dash is pushed entirely off the start). Animating
+   offset 1 -> 0 pulls the dash back into view, so the line appears to
+   draw itself. Offset is a paint-only property on a small canvas. */
+.draw-stage [data-draw]{
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 2.4s cubic-bezier(.65,0,.35,1);
+}
+.draw-stage.is-drawn [data-draw]{ stroke-dashoffset: 0; }
+/* Staggered starts, so the figure assembles rather than snapping */
+.draw-stage.is-drawn [data-draw="1"]{ transition-delay:0s; }
+.draw-stage.is-drawn [data-draw="2"]{ transition-delay:.28s; }
+.draw-stage.is-drawn [data-draw="3"]{ transition-delay:.56s; }
+.draw-stage.is-drawn [data-draw="4"]{ transition-delay:.84s; }
+.draw-stage.is-drawn [data-draw="5"]{ transition-delay:1.12s; }
+
+.draw-stage .node{ opacity:0; transition: opacity .5s ease; }
+.draw-stage.is-drawn .node{ opacity:1; }
+.draw-stage.is-drawn .node:nth-of-type(odd){ transition-delay:1.5s; }
+.draw-stage.is-drawn .node:nth-of-type(even){ transition-delay:1.8s; }
+
+.draw-stage .locus-num{
+  opacity:0; fill:#a79ecb; font-family:var(--mono); font-size:9px;
+  transition: opacity .45s ease;
+}
+.draw-stage.is-drawn .locus-num{ opacity:1; transition-delay:1.9s; }
+.draw-stage .traveler{ opacity:0; }
+.draw-stage.is-drawn .traveler{ opacity:1; transition: opacity .4s ease 2.2s; }
+
+.stops-strip{
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  margin-top:22px; list-style:none; padding:0;
+}
+.stops-strip li{
+  width:34px; height:34px; border-radius:50%;
+  border:1px solid var(--line);
+  display:grid; place-items:center;
+  font-family:var(--mono); font-size:.65rem; color:var(--text-dim);
+  background:rgba(255,255,255,.03);
+  opacity:0; transform:scale(.7);
+  transition: opacity .4s ease, transform .4s cubic-bezier(.2,.8,.2,1), border-color .4s ease, color .4s ease, box-shadow .4s ease;
+}
+.draw-stage.is-drawn + .stops-strip li,
+.stops-strip.is-lit li{
+  opacity:1; transform:scale(1);
+}
+.stops-strip.is-lit li:nth-child(1){ transition-delay:2s; }
+.stops-strip.is-lit li:nth-child(2){ transition-delay:2.12s; }
+.stops-strip.is-lit li:nth-child(3){ transition-delay:2.24s; }
+.stops-strip.is-lit li:nth-child(4){ transition-delay:2.36s; }
+.stops-strip.is-lit li:nth-child(5){ transition-delay:2.48s; }
+.stops-strip.is-lit li:nth-child(6){ transition-delay:2.6s; }
+.stops-strip.is-lit li:nth-child(7){ transition-delay:2.72s; }
+.stops-strip.is-lit li:nth-child(8){ transition-delay:2.84s; }
+.stops-strip.is-lit li:nth-child(9){ transition-delay:2.96s; }
+.stops-strip.is-lit li:nth-child(10){ transition-delay:3.08s; }
+.stops-strip.is-lit li:nth-child(odd){ border-color:rgba(79,227,224,.55); color:var(--loci); box-shadow:0 0 12px rgba(79,227,224,.25); }
+.stops-strip.is-lit li:nth-child(3n){ border-color:rgba(255,93,162,.5); color:var(--rose); box-shadow:0 0 12px rgba(255,93,162,.2); }
+.stops-strip.is-lit li:nth-child(5n){ border-color:rgba(255,196,107,.5); color:var(--amber); box-shadow:0 0 12px rgba(255,196,107,.2); }
+
+.engine-steps{
+  display:grid; gap:12px; margin:22px 0 0; padding:0; list-style:none;
+}
+.engine-steps li{
+  display:grid; grid-template-columns:42px 1fr; gap:12px; align-items:start;
+  padding:12px 14px; border:1px solid var(--line); border-radius:12px;
+  background:rgba(255,255,255,.03);
+}
+.engine-steps .n{
+  width:42px; height:42px; border-radius:10px;
+  display:grid; place-items:center;
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.08em;
+  color:var(--loci); border:1px solid rgba(79,227,224,.35);
+  background:rgba(79,227,224,.08);
+}
+.engine-steps li:nth-child(2) .n{ color:var(--rose); border-color:rgba(255,93,162,.35); background:rgba(255,93,162,.08); }
+.engine-steps li:nth-child(3) .n{ color:var(--amber); border-color:rgba(255,196,107,.35); background:rgba(255,196,107,.08); }
+.engine-steps b{ display:block; color:var(--text); font-size:.92rem; margin:0 0 2px; }
+.engine-steps span{ color:var(--text-dim); font-size:.86rem; }
+
+.hero-floor{
+  position:absolute; inset:8% 5% 18%; z-index:0; pointer-events:none; opacity:.28;
+}
+.hero-floor svg{ width:100%; height:100%; display:block; }
+.hero-mini-route{
+  display:flex; align-items:center; justify-content:center; gap:0;
+  margin:28px auto 0; max-width:420px; padding:0; list-style:none;
+  flex-wrap:nowrap;
+}
+.hero-mini-route li{
+  position:relative; flex:0 0 28px; width:28px; height:28px; border-radius:50%;
+  border:1px solid rgba(79,227,224,.4);
+  display:grid; place-items:center;
+  font-family:var(--mono); font-size:.58rem; color:var(--loci);
+  background:rgba(7,4,15,.55);
+  opacity:0; transform:scale(.6);
+  transition: opacity .45s ease, transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease;
+}
+.hero.is-ready .hero-mini-route li{ opacity:1; transform:scale(1); }
+.hero.is-ready .hero-mini-route li:nth-child(1){ transition-delay:.35s; }
+.hero.is-ready .hero-mini-route li:nth-child(2){ transition-delay:.45s; }
+.hero.is-ready .hero-mini-route li:nth-child(3){ transition-delay:.55s; }
+.hero.is-ready .hero-mini-route li:nth-child(4){ transition-delay:.65s; }
+.hero.is-ready .hero-mini-route li:nth-child(5){ transition-delay:.75s; }
+.hero.is-ready .hero-mini-route li:nth-child(6){ transition-delay:.85s; }
+.hero.is-ready .hero-mini-route li:nth-child(7){ transition-delay:.95s; }
+.hero.is-ready .hero-mini-route li:nth-child(8){ transition-delay:1.05s; }
+.hero.is-ready .hero-mini-route li:nth-child(9){ transition-delay:1.15s; }
+.hero.is-ready .hero-mini-route li:nth-child(10){ transition-delay:1.25s; }
+.hero-mini-route li::after{
+  content:""; position:absolute; left:100%; top:50%; width:14px; height:1px;
+  background:linear-gradient(90deg, rgba(79,227,224,.5), rgba(255,93,162,.35));
+}
+.hero-mini-route li:last-child::after{ display:none; }
+@media (max-width:560px){
+  .hero-mini-route{ gap:0; max-width:100%; overflow-x:auto; justify-content:flex-start; padding-bottom:4px; }
+  .hero-mini-route li{ flex:0 0 26px; width:26px; height:26px; }
+  .hero-mini-route li::after{ width:10px; }
+}
+
+/* ============================================================
+   CHAMPION CARDS
+   ============================================================ */
+.roster{
+  display:grid; gap:16px;
+  grid-template-columns: repeat(auto-fill, minmax(268px,1fr));
+  margin-top:44px;
+}
+.card{
+  border:1px solid var(--line); border-radius:14px;
+  background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.015));
+  padding:22px 22px 20px;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .35s ease;
+  will-change: transform;
+}
+.card:hover{ transform: translate3d(0,-6px,0); border-color: rgba(79,227,224,.45); }
+.card .flag{ font-family:var(--mono); font-size:.68rem; letter-spacing:.2em; color:var(--amber); text-transform:uppercase; }
+.card h3{ margin:6px 0 4px; font-size:1.24rem; }
+.card .titles{ font-size:.86rem; color:var(--text); margin:0 0 10px; }
+.card p{ font-size:.9rem; margin:0; }
+.card .sys{
+  display:inline-block; margin-top:14px; font-family:var(--mono);
+  font-size:.68rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--loci); border:1px solid rgba(79,227,224,.35);
+  border-radius:6px; padding:4px 9px;
+}
+
+/* ============================================================
+   TECHNIQUE BLOCKS
+   ============================================================ */
+.tech{
+  display:grid; gap:26px;
+  padding-block: 44px;
+  border-top:1px solid var(--line);
+}
+@media(min-width:880px){
+  .tech{ grid-template-columns: 230px 1fr; gap:56px; }
+}
+.tech-label{ position:relative; }
+@media(min-width:880px){ .tech-label{ position:sticky; top:40px; height:max-content; } }
+.tech-label .tag{
+  font-family:var(--mono); font-size:.68rem; letter-spacing:.2em;
+  text-transform:uppercase; color:var(--rose);
+}
+.tech-label h3{ font-size:clamp(1.4rem,2.6vw,1.9rem); margin-top:8px; }
+.tech-label .who{ font-size:.84rem; color:var(--text-dim); margin:0; }
+
+.tech h4{
+  font-family:var(--mono); font-size:.74rem; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--amber);
+  margin:26px 0 10px; font-weight:600;
+}
+ul,ol{ color:var(--text-dim); padding-left:1.15em; margin:0 0 16px; max-width:68ch; }
+li{ margin-bottom:8px; }
+li strong{ color:var(--text); }
+
+.chip{
+  font-family:var(--mono); font-size:.82em;
+  background:rgba(79,227,224,.1); border:1px solid rgba(79,227,224,.25);
+  color:#bff6f5; padding:1px 6px; border-radius:5px; white-space:nowrap;
+}
+
+.table-scroll{ overflow-x:auto; margin:0 0 20px; }
+table{ border-collapse:collapse; width:100%; min-width:520px; font-family:var(--mono); font-size:.82rem; }
+th,td{ text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); }
+th{ color:var(--loci); font-weight:600; letter-spacing:.1em; text-transform:uppercase; font-size:.7rem; }
+td{ color:var(--text-dim); }
+td:first-child{ color:var(--text); }
+
+/* Ordered journey (loci really are a sequence, so numbering earns its place) */
+.journey{ list-style:none; padding:0; margin:24px 0 0; counter-reset: locus; }
+.journey li{
+  position:relative; padding:0 0 22px 46px; border-left:1px solid var(--line);
+  margin-left:12px;
+}
+.journey li::before{
+  counter-increment: locus;
+  content: counter(locus,decimal-leading-zero);
+  position:absolute; left:-15px; top:-2px;
+  width:30px; height:30px; border-radius:50%;
+  background:var(--ink); border:1px solid rgba(79,227,224,.5);
+  color:var(--loci); font-family:var(--mono); font-size:.68rem;
+  display:grid; place-items:center;
+}
+.journey li:last-child{ border-left-color:transparent; }
+.journey b{ color:var(--text); display:block; font-family:var(--mono); font-size:.8rem; letter-spacing:.1em; }
+.journey span{ color:var(--text-dim); font-size:.94rem; }
+
+/* Contents index for the (long) technique manual */
+.contents{
+  display:grid; gap:10px 26px;
+  grid-template-columns: repeat(auto-fill, minmax(238px,1fr));
+  font-family:var(--mono); font-size:.78rem;
+  margin:36px 0 4px; padding:24px;
+  border:1px solid var(--line); border-radius:14px;
+  background:rgba(255,255,255,.03);
+}
+.contents a{ color:var(--text-dim); text-decoration:none; display:flex; gap:12px; align-items:baseline; }
+.contents a:hover{ color:var(--loci); }
+.contents a i{ color:var(--rose); font-style:normal; }
+
+/* Part dividers — the manual really is a ladder, so the parts are ordered */
+.part{ margin:64px 0 0; padding-top:36px; border-top:1px solid rgba(255,93,162,.35); }
+.part span{ font-family:var(--mono); font-size:.68rem; letter-spacing:.28em; text-transform:uppercase; color:var(--rose); }
+.part h3{ font-size:clamp(1.5rem,3vw,2.15rem); margin:10px 0 8px; }
+.part p{ margin:0; }
+
+.callout{ border-left:2px solid var(--amber); padding:4px 0 4px 18px; margin:4px 0 20px; }
+.callout p{ margin:0; font-size:.93rem; }
+
+.pair{ display:grid; gap:18px; grid-template-columns:1fr; margin:0 0 18px; }
+@media(min-width:640px){ .pair{ grid-template-columns:1fr 1fr; } }
+.pair > div{ border:1px solid var(--line); border-radius:12px; padding:16px 18px; background:rgba(255,255,255,.03); }
+.pair h5{ margin:0 0 8px; font-family:var(--mono); font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; color:var(--loci); font-weight:600; }
+.pair p{ margin:0; font-size:.9rem; }
+
+/* Sources grid */
+.src-grid{ display:grid; gap:22px; grid-template-columns:1fr; margin-top:32px; }
+@media(min-width:700px){ .src-grid{ grid-template-columns:1fr 1fr; } }
+.src-grid > div{ border:1px solid var(--line); border-radius:12px; padding:18px 20px; background:rgba(255,255,255,.03); }
+.src-grid h5{ margin:0 0 12px; font-family:var(--mono); font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--amber); font-weight:600; }
+.src-grid ul{ margin:0; padding-left:1.1em; }
+.src-grid li{ font-size:.86rem; margin-bottom:7px; }
+.src-grid a{ color:var(--text-dim); text-decoration:none; border-bottom:1px solid rgba(79,227,224,.28); }
+.src-grid a:hover{ color:var(--loci); }
+
+/* Scroll reveal */
+.reveal{ opacity:0; transform: translate3d(0,26px,0); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1); will-change: transform, opacity; }
+.reveal.in{ opacity:1; transform: translate3d(0,0,0); }
+.roster .card.reveal{ transition-delay:0s; }
+.roster .card.reveal:nth-child(2){ transition-delay:.05s; }
+.roster .card.reveal:nth-child(3){ transition-delay:.1s; }
+.roster .card.reveal:nth-child(4){ transition-delay:.15s; }
+.roster .card.reveal:nth-child(5){ transition-delay:.2s; }
+.roster .card.reveal:nth-child(6){ transition-delay:.25s; }
+.roster .card.reveal:nth-child(7){ transition-delay:.3s; }
+.roster .card.reveal:nth-child(8){ transition-delay:.35s; }
+.roster .card.reveal:nth-child(n+9){ transition-delay:.4s; }
+
+/* ============================================================
+   ILLUSTRATED SCENES — thematic SVG panels tied to content
+   ============================================================ */
+.illust{
+  position:relative;
+  width:100%;
+  max-width:280px;
+  margin:0 0 22px;
+  aspect-ratio:1;
+}
+.illust svg{ width:100%; height:auto; display:block; overflow:visible; }
+.part{
+  display:grid;
+  gap:20px 36px;
+  align-items:center;
+  grid-template-columns:1fr;
+}
+@media(min-width:720px){
+  .part{ grid-template-columns:140px 1fr; }
+  .part .illust{ max-width:140px; margin:0; }
+}
+.part-copy{ min-width:0; }
+
+.tech-icon{
+  width:56px; height:56px; margin:0 0 12px;
+  display:block;
+}
+.tech-icon svg{ width:100%; height:100%; display:block; overflow:visible; }
+
+/* Ambient SVG motion — transform/opacity only */
+.spin-slow{ transform-origin:center; animation: spin-slow 28s linear infinite; }
+.pulse-dot{ animation: pulse-dot 2.4s ease-in-out infinite; }
+.pulse-dot-2{ animation: pulse-dot 2.4s ease-in-out .4s infinite; }
+.pulse-dot-3{ animation: pulse-dot 2.4s ease-in-out .8s infinite; }
+.bob-soft{ animation: bob-soft 4.5s ease-in-out infinite; }
+.bob-soft-2{ animation: bob-soft 5.2s ease-in-out .6s infinite; }
+.glow-ring{ animation: glow-ring 3.2s ease-in-out infinite; }
+.dash-flow{ stroke-dasharray:6 10; animation: dash-flow 14s linear infinite; }
+.draw-stage.is-drawn .node{ animation: locus-glow 2.2s ease-in-out infinite; }
+.draw-stage.is-drawn .node:nth-of-type(2n){ animation-delay:.35s; }
+.draw-stage.is-drawn .node:nth-of-type(3n){ animation-delay:.7s; }
+
+.journey.in li::before{ animation: locus-glow 2.8s ease-in-out infinite; }
+.journey.in li:nth-child(2)::before{ animation-delay:.2s; }
+.journey.in li:nth-child(3)::before{ animation-delay:.4s; }
+.journey.in li:nth-child(4)::before{ animation-delay:.6s; }
+.journey.in li:nth-child(5)::before{ animation-delay:.8s; }
+.journey.in li:nth-child(6)::before{ animation-delay:1s; }
+
+.walk-stage{ max-width:min(100%,520px); margin:28px 0 8px; }
+.walk-stage svg{ width:100%; height:auto; display:block; }
+
+@keyframes spin-slow{ to{ transform:rotate(360deg); } }
+@keyframes pulse-dot{
+  0%,100%{ transform:scale(1); opacity:.85; }
+  50%{ transform:scale(1.35); opacity:1; }
+}
+@keyframes bob-soft{
+  0%,100%{ transform:translate3d(0,0,0); }
+  50%{ transform:translate3d(0,-8px,0); }
+}
+@keyframes glow-ring{
+  0%,100%{ opacity:.35; stroke-width:1.2; }
+  50%{ opacity:.9; stroke-width:2; }
+}
+@keyframes dash-flow{ to{ stroke-dashoffset:-160; } }
+@keyframes locus-glow{
+  0%,100%{ filter:drop-shadow(0 0 0 transparent); }
+  50%{ filter:drop-shadow(0 0 6px rgba(79,227,224,.85)); }
+}
+
+.stats b{ font-variant-numeric:tabular-nums; }
+.hero .stats > div{ opacity:0; transform:translate3d(0,12px,0); transition:opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.hero.is-ready .stats > div{ opacity:1; transform:none; }
+.hero.is-ready .stats > div:nth-child(2){ transition-delay:.1s; }
+.hero.is-ready .stats > div:nth-child(3){ transition-delay:.2s; }
+.hero.is-ready .stats > div:nth-child(4){ transition-delay:.3s; }
+
+footer{
+  border-top:1px solid var(--line);
+  padding: 46px 0 70px; font-size:.86rem; color:var(--text-dim);
+}
+footer p{ font-size:.86rem; }
+
+:focus-visible{ outline:2px solid var(--loci); outline-offset:3px; border-radius:4px; }
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  html{ scroll-behavior:auto; }
+  .reveal{ opacity:1; transform:none; }
+  .hero .stats > div,
+  .hero-mini-route li,
+  .stops-strip li{ opacity:1; transform:none; }
+  .draw-stage .node, .journey li::before{ filter:none !important; }
+  .walk-stage animateMotion{ display:none; }
+  .draw-stage .traveler{ opacity:0 !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ ANIMATED BACKGROUND ============ -->
+<div class="bg" aria-hidden="true">
+  <span class="b1"></span><span class="b2"></span><span class="b3"></span>
+</div>
+<div class="grid-overlay" aria-hidden="true"></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <!-- parallax decor: moves slower than the text above it -->
+  <div class="para ring" data-speed="0.18" style="top:8%; left:-8%;" aria-hidden="true"></div>
+  <div class="para ring r2" data-speed="0.30" style="top:34%; right:-14%;" aria-hidden="true"></div>
+  <div class="para dotcol" data-speed="0.55" style="top:64%; left:8%;" aria-hidden="true">3 1 4 1 5 9 2 6 5 3</div>
+
+  <!-- soft palace floorplan behind the hero copy -->
+  <div class="hero-floor" aria-hidden="true">
+    <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" fill="none">
+      <rect x="80" y="60" width="640" height="380" rx="18" stroke="#4fe3e0" stroke-width="1.2" opacity=".5"/>
+      <path d="M80 220 H720 M320 60 V440 M520 60 V440" stroke="#b18cff" stroke-width="1" opacity=".35"/>
+      <path class="dash-flow" d="M140 360 C 220 140, 360 120, 420 240 S 580 380, 680 160" stroke="url(#heroRoute)" stroke-width="2" opacity=".7"/>
+      <defs>
+        <linearGradient id="heroRoute" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#4fe3e0"/><stop offset="50%" stop-color="#b18cff"/><stop offset="100%" stop-color="#ff5da2"/>
+        </linearGradient>
+      </defs>
+      <circle class="pulse-dot" cx="140" cy="360" r="6" fill="#4fe3e0"/>
+      <circle class="pulse-dot-2" cx="280" cy="180" r="5" fill="#ffc46b"/>
+      <circle class="pulse-dot-3" cx="420" cy="240" r="6" fill="#ff5da2"/>
+      <circle class="pulse-dot" cx="560" cy="320" r="5" fill="#4fe3e0"/>
+      <circle class="pulse-dot-2" cx="680" cy="160" r="6" fill="#ffc46b"/>
+    </svg>
+  </div>
+
+  <!-- floating clipart -->
+  <div class="clipart c-card" aria-hidden="true">
+    <svg width="58" height="78" viewBox="0 0 58 78" fill="none">
+      <rect x="1.5" y="1.5" width="55" height="75" rx="8" stroke="#4fe3e0" stroke-width="1.5" fill="rgba(79,227,224,.06)"/>
+      <path d="M29 22c6 7 13 11 13 19a13 13 0 0 1-26 0c0-8 7-12 13-19z" fill="#ff5da2" opacity=".8"/>
+      <path d="M29 60v-8" stroke="#ff5da2" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="clipart c-key" aria-hidden="true">
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+      <circle cx="24" cy="24" r="13" stroke="#ffc46b" stroke-width="1.6"/>
+      <circle cx="24" cy="24" r="5" fill="#ffc46b" opacity=".7"/>
+      <path d="M33 33 L60 60 M52 52 l7-7 M58 58 l6-6" stroke="#ffc46b" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="clipart c-star" aria-hidden="true">
+    <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+      <path d="M23 2 L27.5 18.5 L44 23 L27.5 27.5 L23 44 L18.5 27.5 L2 23 L18.5 18.5 Z" fill="#e8e3ff" opacity=".55"/>
+    </svg>
+  </div>
+  <div class="clipart c-brain" aria-hidden="true">
+    <svg width="80" height="64" viewBox="0 0 80 64" fill="none">
+      <path d="M40 10c-5-7-18-8-24-1s-4 14 0 17c-6 5-5 15 2 18s14 1 17-2c4 5 14 6 20 2s7-13 3-17c5-4 4-14-3-17s-13-2-15 0z"
+            stroke="#4fe3e0" stroke-width="1.4" fill="rgba(177,140,255,.10)"/>
+      <path d="M40 10v42M28 22h10M40 34h12M32 42h8" stroke="#b18cff" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="clipart c-palace" aria-hidden="true" style="top:12%; left:42%; opacity:.55;">
+    <svg width="96" height="72" viewBox="0 0 96 72" fill="none">
+      <path d="M8 64 V34 L28 18 L48 34 V64 M48 34 L68 18 L88 34 V64" stroke="#b18cff" stroke-width="1.4" fill="rgba(177,140,255,.08)"/>
+      <path d="M28 18 V8 M68 18 V8" stroke="#ffc46b" stroke-width="1.3" stroke-linecap="round"/>
+      <circle class="pulse-dot" cx="28" cy="8" r="3" fill="#ffc46b"/>
+      <circle class="pulse-dot-2" cx="68" cy="8" r="3" fill="#4fe3e0"/>
+      <rect x="40" y="46" width="16" height="18" rx="2" fill="rgba(79,227,224,.2)" stroke="#4fe3e0" stroke-width="1"/>
+    </svg>
+  </div>
+  <div class="clipart c-deck" aria-hidden="true" style="bottom:14%; right:22%;">
+    <svg width="70" height="70" viewBox="0 0 70 70" fill="none">
+      <rect class="bob-soft" x="18" y="10" width="34" height="46" rx="5" transform="rotate(-12 35 33)" stroke="#ff5da2" stroke-width="1.4" fill="rgba(255,93,162,.08)"/>
+      <rect class="bob-soft-2" x="18" y="10" width="34" height="46" rx="5" transform="rotate(8 35 33)" stroke="#4fe3e0" stroke-width="1.4" fill="rgba(79,227,224,.1)"/>
+      <path d="M30 28c4 5 9 8 9 14a9 9 0 1 1-18 0c0-6 5-9 9-14z" fill="#ff5da2" opacity=".75"/>
+    </svg>
+  </div>
+
+  <div class="hero-inner wrap">
+    <span class="kicker">Ars Memoriae · since 477 BC</span>
+    <h1>They don't remember.<br><em>They build.</em></h1>
+    <p class="lede">Every world memory champion uses the same core trick: turn abstract information into vivid images, then put those images in places you already know. This page names the record-holders and takes their systems apart, piece by piece.</p>
+    <ol class="hero-mini-route" aria-hidden="true">
+      <li>01</li><li>02</li><li>03</li><li>04</li><li>05</li>
+      <li>06</li><li>07</li><li>08</li><li>09</li><li>10</li>
+    </ol>
+    <div class="stats">
+      <div><b>12.74s</b>one shuffled deck</div>
+      <div><b>4,620</b>digits in one hour</div>
+      <div><b>7,485</b>binary digits in 30 min</div>
+      <div><b>10</b>disciplines, one title</div>
+    </div>
+    <div class="scroll-cue">Walk the palace ↓</div>
+  </div>
+</header>
+
+<!-- ============ SVG DRAWING FIGURE ============ -->
+<section id="how">
+  <div class="para ring" data-speed="0.22" style="top:0%; right:-20%;" aria-hidden="true"></div>
+  <div class="wrap figure">
+    <div>
+      <div class="draw-stage" id="stage">
+        <svg viewBox="0 0 420 420" role="img" aria-label="A route diagram: a looping path through ten numbered locations inside a geometric floor plan.">
+          <defs>
+            <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4fe3e0"/><stop offset="55%" stop-color="#b18cff"/><stop offset="100%" stop-color="#ff5da2"/>
+            </linearGradient>
+            <linearGradient id="gB" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffc46b"/><stop offset="100%" stop-color="#ff5da2"/>
+            </linearGradient>
+          </defs>
+
+          <!-- outer shell -->
+          <rect data-draw="1" pathLength="1" x="20" y="20" width="380" height="380" rx="16"
+                fill="none" stroke="url(#gA)" stroke-width="1.6"/>
+          <!-- inner rotated square: the room within the room -->
+          <path data-draw="2" pathLength="1" d="M210 52 L368 210 L210 368 L52 210 Z"
+                fill="none" stroke="url(#gB)" stroke-width="1.4" opacity=".85"/>
+          <!-- circular corridor -->
+          <circle data-draw="3" pathLength="1" cx="210" cy="210" r="118"
+                  fill="none" stroke="#4fe3e0" stroke-width="1.2" opacity=".7"/>
+          <!-- the journey itself: an ordered route through the loci -->
+          <path data-draw="4" pathLength="1" id="palace-route"
+                d="M78 122 C120 60, 260 62, 300 118 S 360 236, 300 296 S 150 372, 96 300 S 60 178, 78 122"
+                fill="none" stroke="url(#gA)" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- spokes -->
+          <path data-draw="5" pathLength="1"
+                d="M210 92 V328 M92 210 H328 M126 126 L294 294 M294 126 L126 294"
+                fill="none" stroke="#e8e3ff" stroke-width=".7" opacity=".35"/>
+
+          <!-- loci nodes + numbers — placed along the route, labels offset outward -->
+          <circle class="node" cx="78"  cy="122" r="7" fill="#4fe3e0"/>
+          <circle class="node" cx="150" cy="78"  r="7" fill="#ffc46b"/>
+          <circle class="node" cx="230" cy="72"  r="7" fill="#ff5da2"/>
+          <circle class="node" cx="300" cy="118" r="7" fill="#4fe3e0"/>
+          <circle class="node" cx="348" cy="190" r="7" fill="#ffc46b"/>
+          <circle class="node" cx="330" cy="270" r="7" fill="#ff5da2"/>
+          <circle class="node" cx="250" cy="330" r="7" fill="#4fe3e0"/>
+          <circle class="node" cx="150" cy="345" r="7" fill="#ffc46b"/>
+          <circle class="node" cx="80"  cy="280" r="7" fill="#ff5da2"/>
+          <circle class="node" cx="58"  cy="190" r="7" fill="#4fe3e0"/>
+
+          <text class="locus-num" x="56"  y="112" text-anchor="middle">01</text>
+          <text class="locus-num" x="150" y="58"  text-anchor="middle">02</text>
+          <text class="locus-num" x="230" y="52"  text-anchor="middle">03</text>
+          <text class="locus-num" x="322" y="104" text-anchor="middle">04</text>
+          <text class="locus-num" x="374" y="194" text-anchor="middle">05</text>
+          <text class="locus-num" x="356" y="286" text-anchor="middle">06</text>
+          <text class="locus-num" x="250" y="358" text-anchor="middle">07</text>
+          <text class="locus-num" x="150" y="372" text-anchor="middle">08</text>
+          <text class="locus-num" x="56"  y="296" text-anchor="middle">09</text>
+          <text class="locus-num" x="34"  y="194" text-anchor="middle">10</text>
+
+          <!-- traveler walks the route after the palace is drawn -->
+          <g class="traveler">
+            <circle r="9" fill="#ece8ff" opacity=".9">
+              <animateMotion dur="7s" begin="indefinite" repeatCount="indefinite" path="M78 122 C120 60, 260 62, 300 118 S 360 236, 300 296 S 150 372, 96 300 S 60 178, 78 122"/>
+            </circle>
+            <circle r="3.5" fill="#150c33">
+              <animateMotion dur="7s" begin="indefinite" repeatCount="indefinite" path="M78 122 C120 60, 260 62, 300 118 S 360 236, 300 296 S 150 372, 96 300 S 60 178, 78 122"/>
+            </circle>
+          </g>
+        </svg>
+      </div>
+      <ol class="stops-strip" id="stops-strip" aria-label="Ten loci on the route">
+        <li>01</li><li>02</li><li>03</li><li>04</li><li>05</li>
+        <li>06</li><li>07</li><li>08</li><li>09</li><li>10</li>
+      </ol>
+    </div>
+
+    <div class="reveal">
+      <p class="eyebrow">The one shared engine</p>
+      <h2>A route, ten stops, one image per stop</h2>
+      <p>Ask any champion how they memorise a deck of cards and the answer has the same shape. First, a <strong>fixed route</strong> through a real place — a childhood home, a gym, a walk to school. Second, an <strong>encoding system</strong> that converts cards or digits into concrete images automatically, with no thinking. Third, a <strong>fast, deliberate act of placing</strong> each image at each stop.</p>
+      <ol class="engine-steps">
+        <li>
+          <span class="n">01</span>
+          <div><b>Route</b><span>A fixed walk through a place you already know — same start, same direction, every time.</span></div>
+        </li>
+        <li>
+          <span class="n">02</span>
+          <div><b>Encode</b><span>Turn cards or digits into concrete images with a pre-built alphabet — no inventing mid-run.</span></div>
+        </li>
+        <li>
+          <span class="n">03</span>
+          <div><b>Place</b><span>Drop each image at the next locus so hard it collides with the furniture.</span></div>
+        </li>
+      </ol>
+      <p>Nothing here is a gift. Cognitive studies of memory athletes — including work by champion-neuroscientist Boris Nikolai Konrad — consistently find ordinary IQ and ordinary baseline memory, with the differences showing up in trained strategy and in connectivity patterns that novices develop too after a few weeks of the same practice.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHAMPIONS ============ -->
+<section id="champions">
+  <div class="para dotcol" data-speed="0.42" style="top:4%; right:6%;" aria-hidden="true">♠ ♥ ♦ ♣</div>
+  <div class="wrap">
+    <p class="eyebrow reveal">The record</p>
+    <h2 class="reveal">Every world champion since 1991</h2>
+    <div class="illust reveal" aria-hidden="true" style="max-width:180px;margin:8px auto 28px;">
+      <svg viewBox="0 0 180 120" fill="none">
+        <path class="bob-soft" d="M90 18 L102 52 H138 L110 74 L120 108 L90 88 L60 108 L70 74 L42 52 H78 Z" fill="rgba(255,196,107,.12)" stroke="#ffc46b" stroke-width="1.4"/>
+        <circle class="glow-ring" cx="90" cy="62" r="48" stroke="rgba(79,227,224,.35)" fill="none"/>
+        <circle class="pulse-dot" cx="90" cy="62" r="5" fill="#4fe3e0"/>
+      </svg>
+    </div>
+    <p class="reveal">The World Memory Championships were founded in 1991 by Tony Buzan and chess grandmaster Raymond Keene, and have run annually ever since apart from 1992. In 2016 a dispute between competitors and the World Memory Sports Council produced a second body, the International Association of Memory; from 2017 both have crowned their own world champions.</p>
+
+    <h4 class="reveal">WMSC world champions</h4>
+    <div class="table-scroll reveal">
+      <table>
+        <thead><tr><th>Year</th><th>Champion</th><th>Venue</th></tr></thead>
+        <tbody>
+          <tr><td>1991</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>1993</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>1994</td><td>Jonathan Hancock</td><td>London</td></tr>
+          <tr><td>1995</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>1996</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>1997</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>1998</td><td>Andi Bell</td><td>London</td></tr>
+          <tr><td>1999</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>2000</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>2001</td><td>Dominic O'Brien</td><td>London</td></tr>
+          <tr><td>2002</td><td>Andi Bell</td><td>London</td></tr>
+          <tr><td>2003</td><td>Andi Bell</td><td>Kuala Lumpur</td></tr>
+          <tr><td>2004</td><td>Ben Pridmore</td><td>Manchester</td></tr>
+          <tr><td>2005</td><td>Clemens Mayer</td><td>Oxford</td></tr>
+          <tr><td>2006</td><td>Clemens Mayer</td><td>London</td></tr>
+          <tr><td>2007</td><td>Gunther Karsten</td><td>Bahrain</td></tr>
+          <tr><td>2008</td><td>Ben Pridmore</td><td>Bahrain</td></tr>
+          <tr><td>2009</td><td>Ben Pridmore</td><td>London</td></tr>
+          <tr><td>2010</td><td>Wang Feng</td><td>Guangzhou</td></tr>
+          <tr><td>2011</td><td>Wang Feng</td><td>Guangzhou</td></tr>
+          <tr><td>2012</td><td>Johannes Mallow</td><td>London</td></tr>
+          <tr><td>2013</td><td>Jonas von Essen</td><td>London</td></tr>
+          <tr><td>2014</td><td>Jonas von Essen</td><td>Hainan</td></tr>
+          <tr><td>2015</td><td>Alex Mullen</td><td>Chengdu</td></tr>
+          <tr><td>2016</td><td>Alex Mullen</td><td>Singapore</td></tr>
+          <tr><td>2017</td><td>Munkhshur Narmandakh</td><td>Shenzhen</td></tr>
+          <tr><td>2018</td><td>Wei Qinru</td><td>Hong Kong</td></tr>
+          <tr><td>2019</td><td>Ryu Song I</td><td>Wuhan</td></tr>
+          <tr><td>2020</td><td>Emma Alam</td><td>Karachi (distributed)</td></tr>
+          <tr><td>2021</td><td>Munkhshur Narmandakh</td><td>Ulaanbaatar (distributed)</td></tr>
+          <tr><td>2022</td><td>Tenuun Tamir</td><td>Ulaanbaatar (distributed)</td></tr>
+          <tr><td>2023</td><td>Huang Jinyao</td><td>Sanya</td></tr>
+          <tr><td>2024</td><td>Enkhjargal Uuriintsolmon</td><td>Istanbul</td></tr>
+          <tr><td>2025</td><td>Naranzul Otgon-Ulaan</td><td>Ho Chi Minh City</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4 class="reveal">IAM world champions</h4>
+    <div class="table-scroll reveal">
+      <table>
+        <thead><tr><th>Year</th><th>Champion</th><th>Venue</th></tr></thead>
+        <tbody>
+          <tr><td>2017</td><td>Alex Mullen</td><td>Jakarta</td></tr>
+          <tr><td>2018</td><td>Johannes Mallow</td><td>Vienna</td></tr>
+          <tr><td>2019</td><td>Andrea Muzii</td><td>Zhuhai</td></tr>
+          <tr><td>2023</td><td>Tenuun Tamir</td><td>Mumbai</td></tr>
+          <tr><td>2024</td><td>Enrico Marraffa</td><td>Lund</td></tr>
+          <tr><td>2025</td><td>Vishvaa Rajakumar</td><td>Mumbai</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:.82rem">No IAM world championship was held in 2020–2022. By national tally, England leads with 15 titles, followed by Germany and Mongolia on five each and China on four.</p>
+    </div>
+
+    <h4 class="reveal">World records by discipline</h4>
+    <div class="table-scroll reveal">
+      <table>
+        <thead><tr><th>Discipline</th><th>Record</th><th>Athlete</th><th>Event</th></tr></thead>
+        <tbody>
+          <tr><td>Hour numbers</td><td>4,620 digits</td><td>Ryu Song I</td><td>WMSC Worlds 2019</td></tr>
+          <tr><td>5-minute numbers</td><td>642 digits</td><td>Wei Qinru</td><td>Korea Open 2024</td></tr>
+          <tr><td>Spoken numbers</td><td>660 digits</td><td>Hu Xueyan</td><td>WMSC Worlds 2024</td></tr>
+          <tr><td>30-minute binary</td><td>7,485 digits</td><td>Ryu Song I</td><td>WMSC Worlds 2019</td></tr>
+          <tr><td>Hour cards</td><td>2,530 cards</td><td>Kim Su Rim</td><td>WMSC Worlds 2019</td></tr>
+          <tr><td>Speed cards</td><td>12.74 seconds</td><td>Shijir-Erdene Bat-Enkh</td><td>IAM Korea Open 2018</td></tr>
+          <tr><td>15-minute words</td><td>335 words</td><td>Prateek Yadav</td><td>WMSC Worlds 2019</td></tr>
+          <tr><td>15-minute names</td><td>224 names</td><td>Katie Kermode</td><td>IAM Worlds 2018</td></tr>
+          <tr><td>5-minute historic dates</td><td>154 dates</td><td>Prateek Yadav</td><td>WMSC Worlds 2019</td></tr>
+          <tr><td>Abstract images (WMSC)</td><td>1,048 points</td><td>Huang Jinyao</td><td>China Championships 2022</td></tr>
+          <tr><td>Random images (IAM)</td><td>775 points</td><td>Enrico Marraffa</td><td>IAM French Open 2025</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:.82rem">Records move; the live lists are maintained by the WMSC and IAM statistics sites, linked in the sources at the foot of this page.</p>
+    </div>
+
+    <h4 class="reveal">The ranking titles</h4>
+    <div class="pair reveal">
+      <div>
+        <h5>Grand Master of Memory (current)</h5>
+        <p>1,400 random digits in an hour · 14 decks of cards in an hour · one deck in under 40 seconds. Since 2013 the WMSC has also awarded the title on total points, with International Grandmaster set above it.</p>
+      </div>
+      <div>
+        <h5>International Master of Memory</h5>
+        <p>The pre-2013 Grand Master standard: 1,000 digits in an hour, 10 decks in an hour, one deck in two minutes or less. The two hour-long norms can only be attempted at a World Championship.</p>
+      </div>
+    </div>
+
+    <h4 class="reveal">Who is known for what</h4>
+    <div class="roster">
+      <article class="card reveal">
+        <span class="flag">United Kingdom</span>
+        <h3>Dominic O'Brien</h3>
+        <p class="titles">Eight WMSC world titles, 1991–2001</p>
+        <p>Invented the Dominic System and popularised the Journey Method, the Memory Town for language learning, and the "give a face a place" rule for names. His audiobook <em>Quantum Memory Power</em> is the entry point cited by a striking number of later champions, including Nelson Dellis.</p>
+        <span class="sys">Dominic System</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United Kingdom</span>
+        <h3>Ben Pridmore</h3>
+        <p class="titles">World champion 2004, 2008, 2009</p>
+        <p>Built the Ben System: a consonant–vowel–consonant alphabet covering 000–999 in decimal, ten binary digits at a time, and every two-card pair. Reported training was around nine hours a week on card decks.</p>
+        <span class="sys">Ben System</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United States</span>
+        <h3>Alex Mullen</h3>
+        <p class="titles">WMSC 2015 and 2016 · IAM 2017</p>
+        <p>First to break 20 seconds on a deck and first past 3,000 digits in an hour. Uses a two-card system of 1,352 images, cycles ten palaces when training speed cards, and teaches applied technique with Cathy Chen through Mullen Memory.</p>
+        <span class="sys">Shadow (2-card) system</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">Germany</span>
+        <h3>Johannes Mallow</h3>
+        <p class="titles">WMSC 2012 · IAM 2018</p>
+        <p>A digit specialist who is also a published neuroscientist: he is lead author of a 2015 fMRI study comparing the brain networks superior memorizers use during encoding with those used during recall.</p>
+        <span class="sys">Large digit alphabet</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">Germany</span>
+        <h3>Simon Reinhard</h3>
+        <p class="titles">Former speed-cards world record holder</p>
+        <p>Set 20.44 seconds at the MemoryXL Open in 2015 and won the first Memory League online knockout. Known for very large personal image alphabets across cards, words and names.</p>
+        <span class="sys">2-card system</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United Kingdom</span>
+        <h3>Katie Kermode</h3>
+        <p class="titles">Four IAM world records · names and words</p>
+        <p>Holds the 15-minute names record at 224. Notably, she says she uses <em>no</em> mnemonic for names at all, relying on deep familiarity with international name patterns; her numbers work does use a full 000–999 image set.</p>
+        <span class="sys">000–999 images · raw name fluency</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">Germany</span>
+        <h3>Boris Nikolai Konrad</h3>
+        <p class="titles">Names specialist · neuroscientist at Radboud</p>
+        <p>Competes and studies the field: co-author of the 2017 <em>Neuron</em> paper that scanned 23 of the world's leading memory athletes and then trained novices to match their connectivity patterns.</p>
+        <span class="sys">Names &amp; faces</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United States</span>
+        <h3>Nelson Dellis</h3>
+        <p class="titles">Multiple-time USA champion</p>
+        <p>Co-founded the Extreme Memory Tournament, which became Memory League, the online head-to-head platform. Took up training after his grandmother died of Alzheimer's; now the field's most visible teacher.</p>
+        <span class="sys">Memory palace teaching</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">China</span>
+        <h3>Wang Feng</h3>
+        <p class="titles">World champion 2010, 2011</p>
+        <p>The start of China's dominance. Contemporary Chinese press described training camps of five to six hours a day, and Wang reaching the two-minute card standard within about a month of intensive work.</p>
+        <span class="sys">Drilled image alphabet</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">Sweden</span>
+        <h3>Jonas von Essen</h3>
+        <p class="titles">World champion 2013, 2014</p>
+        <p>Back-to-back titles in the transition years between the European old guard and the current Asian-dominated field.</p>
+        <span class="sys">Palace + image alphabet</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">Mongolia</span>
+        <h3>Munkhshur Narmandakh</h3>
+        <p class="titles">World champion 2017 and 2021</p>
+        <p>Two titles four years apart, plus the 30-minute cards mark of 1,092 cards — part of Mongolia's rise to joint second in the all-time title table.</p>
+        <span class="sys">Palace + image alphabet</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">India</span>
+        <h3>Vishvaa Rajakumar</h3>
+        <p class="titles">Memory League world champion 2025 · IAM world champion 2025</p>
+        <p>Took the Memory League title as a 20-year-old engineering student with 80 digits in 13.50 seconds and 30 images in 8.40 seconds — roughly six digits per second.</p>
+        <span class="sys">Palace + image alphabet</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United Kingdom</span>
+        <h3>Ed Cooke</h3>
+        <p class="titles">Grand Master of Memory · coach</p>
+        <p>Reached the Grand Master norms at 23 and has memorised a competition deck in 43 seconds. Coached journalist Joshua Foer from novice to USA champion in a year — the experiment behind <em>Moonwalking with Einstein</em>.</p>
+        <span class="sys">Coaching · card matrix</span>
+      </article>
+
+      <article class="card reveal">
+        <span class="flag">United States</span>
+        <h3>Scott Hagwood</h3>
+        <p class="titles">USA champion 2001–2004</p>
+        <p>An instructive palace-building habit: he sourced rooms from luxury homes photographed in <em>Architectural Digest</em>, using ten fixed loci per room in a set order.</p>
+        <span class="sys">Constructed palaces</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TECHNIQUES ============ -->
+<section id="techniques">
+  <div class="para ring" data-speed="0.16" style="top:6%; left:-24%;" aria-hidden="true"></div>
+  <div class="wrap">
+    <p class="eyebrow reveal">The systems</p>
+    <h2 class="reveal">The complete technique manual</h2>
+    <p class="reveal">Everything below is compiled from the Art of Memory wiki and blog, Wikipedia, championship rules and statistics sites, published interviews with the competitors named, and the peer-reviewed literature. Sources are listed at the foot of the page.</p>
+
+    <nav class="contents reveal" aria-label="Technique index">
+      <a href="#t01"><i>01</i> Method of loci</a>
+      <a href="#t02"><i>02</i> Mnemonic images</a>
+      <a href="#t03"><i>03</i> SMASHIN' SCOPE</a>
+      <a href="#t04"><i>04</i> Link &amp; story</a>
+      <a href="#t05"><i>05</i> Peg lists</a>
+      <a href="#t06"><i>06</i> Chunking &amp; compression</a>
+      <a href="#t07"><i>07</i> Acronyms &amp; acrostics</a>
+      <a href="#t08"><i>08</i> Rhyme, rhythm, song</a>
+      <a href="#t09"><i>09</i> Number shape &amp; rhyme</a>
+      <a href="#t10"><i>10</i> Shaper System</a>
+      <a href="#t11"><i>11</i> Major System</a>
+      <a href="#t12"><i>12</i> CV System</a>
+      <a href="#t13"><i>13</i> Dominic System</a>
+      <a href="#t14"><i>14</i> PAO System</a>
+      <a href="#t15"><i>15</i> Ben System</a>
+      <a href="#t16"><i>16</i> Shadow &amp; Trochee</a>
+      <a href="#t17"><i>17</i> Association &amp; 10,000</a>
+      <a href="#t18"><i>18</i> Binary systems</a>
+      <a href="#t19"><i>19</i> Card systems</a>
+      <a href="#t20"><i>20</i> Names &amp; faces</a>
+      <a href="#t21"><i>21</i> Words &amp; images</a>
+      <a href="#t22"><i>22</i> Dates &amp; spoken numbers</a>
+      <a href="#t23"><i>23</i> Verbatim text</a>
+      <a href="#t24"><i>24</i> Languages &amp; memory town</a>
+      <a href="#t25"><i>25</i> Letters &amp; letter pairs</a>
+      <a href="#t26"><i>26</i> Memory boards</a>
+      <a href="#t27"><i>27</i> Spaced repetition</a>
+      <a href="#t28"><i>28</i> Active recall &amp; Feynman</a>
+      <a href="#t29"><i>29</i> Training regimens</a>
+      <a href="#t30"><i>30</i> Palace hygiene</a>
+    </nav>
+
+    <!-- ================= PART I ================= -->
+    <div class="part reveal">
+      <div class="illust" aria-hidden="true">
+        <svg viewBox="0 0 140 140" fill="none">
+          <circle class="glow-ring" cx="70" cy="70" r="54" stroke="#4fe3e0" fill="none"/>
+          <circle class="spin-slow" cx="70" cy="70" r="40" stroke="rgba(255,93,162,.35)" stroke-dasharray="4 8" fill="none"/>
+          <path d="M28 108 V62 L70 28 L112 62 V108 Z" stroke="#b18cff" stroke-width="1.5" fill="rgba(177,140,255,.08)"/>
+          <path class="dash-flow" d="M40 90 C52 70, 88 70, 100 90" stroke="#4fe3e0" stroke-width="1.6" fill="none"/>
+          <circle class="pulse-dot" cx="40" cy="90" r="4" fill="#4fe3e0"/>
+          <circle class="pulse-dot-2" cx="70" cy="72" r="4" fill="#ffc46b"/>
+          <circle class="pulse-dot-3" cx="100" cy="90" r="4" fill="#ff5da2"/>
+        </svg>
+      </div>
+      <div class="part-copy">
+        <span>Part I</span>
+        <h3>Foundations</h3>
+        <p>The storage medium and the format specification. Everything in Parts II and III is a way of feeding these two.</p>
+      </div>
+    </div>
+
+    <!-- 01 -->
+    <div class="tech reveal" id="t01">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <path d="M8 48 V26 L28 10 L48 26 V48" stroke="#4fe3e0" stroke-width="1.4" fill="rgba(79,227,224,.08)"/>
+            <path class="dash-flow" d="M14 40 C20 30, 36 30, 42 40" stroke="#ff5da2" stroke-width="1.3" fill="none"/>
+            <circle class="pulse-dot" cx="14" cy="40" r="2.5" fill="#ffc46b"/>
+            <circle class="pulse-dot-2" cx="28" cy="34" r="2.5" fill="#4fe3e0"/>
+            <circle class="pulse-dot-3" cx="42" cy="40" r="2.5" fill="#ff5da2"/>
+          </svg>
+        </span>
+        <span class="tag">01 · Foundation</span>
+        <h3>The method of loci</h3>
+        <p class="who">Memory palace · mind palace · Journey Method · Roman room</p>
+      </div>
+      <div>
+        <p>Information is converted to images and placed at fixed points along a route through a familiar space. Recall means walking the route. It is the single technique every serious competitor uses, and in Maguire's imaging study nine of ten superior memorizers reported using it.</p>
+
+        <h4>Where it comes from</h4>
+        <ul>
+          <li><strong>c. 477 BCE — Simonides of Ceos.</strong> Cicero's <em>De Oratore</em> (55 BCE) tells the story of the poet identifying victims of a collapsed banquet hall by recalling the seating plan, and drawing from it the principle that orderly arrangement is the foundation of memory. Quintilian retells it in <em>Institutio Oratoria</em> around 95 CE, with some scepticism.</li>
+          <li><strong>c. 90–80 BCE — <em>Rhetorica ad Herennium</em>.</strong> The oldest surviving technical manual: choose distinct, orderly locations and move through them mentally in a fixed direction. Its worked example for a poisoning case — a defendant at a bedside with cup, tablets and ram's testicles standing in for poison, inheritance and witnesses — is the ancestor of every absurd competition image since.</li>
+          <li><strong>c. 145–70 BCE — Metrodorus of Scepsis</strong>, reported by Quintilian, used the zodiac as the basis for 360 loci.</li>
+          <li><strong>Middle Ages.</strong> The Dominicans in particular promoted the art as part of rhetoric and dialectic.</li>
+          <li><strong>1582 — Giordano Bruno</strong>, <em>De umbris idearum</em>, fused the loci tradition with Hermetic and astrological symbolism into elaborate memory theatres.</li>
+          <li><strong>1596 — Matteo Ricci</strong>, the Jesuit missionary, wrote a treatise in Chinese explaining palace construction, offering it as an aid to the imperial examinations. Jonathan Spence's <em>The Memory Palace of Matteo Ricci</em> tells that story.</li>
+          <li><strong>1966 — Frances Yates</strong>, <em>The Art of Memory</em>, begins the modern scholarship. Cheap print and silent reading had by then pushed the art out of elite practice.</li>
+        </ul>
+
+        <h4>Building one</h4>
+        <ol>
+          <li><strong>Pick a place you already know.</strong> Home, school, workplace, a shop, a game map. Familiarity beats grandeur — an invented palace has to be memorised itself.</li>
+          <li><strong>Fix one route.</strong> Same start, same direction, no branching, no crossing, no room twice. Ambiguity at recall is the main failure mode, not forgetting.</li>
+          <li><strong>Pick visually distinct loci.</strong> Door, mirror, radiator, kettle, fridge, sill. Two identical chairs are one locus, not two.</li>
+          <li><strong>Space them.</strong> Adjacent loci bleed into each other; leave imagined distance between stops.</li>
+          <li><strong>Fix the viewpoint.</strong> Decide whether you stand in the doorway or walk the perimeter, and keep it constant between sessions.</li>
+          <li><strong>Number the loci</strong> so you can jump straight to position 7 instead of replaying the walk.</li>
+          <li><strong>Walk it empty</strong> three or four times, including once backwards, before storing anything.</li>
+        </ol>
+
+        <h4>Scaling</h4>
+        <p>A comfortable palace holds 10–20 loci; competition needs vastly more. Three standard moves: <strong>density</strong> (two or three images per stop, at fixed sub-positions), <strong>sub-loci</strong> (a car split into bonnet, seat, boot by an identical rule everywhere), and <strong>inventory</strong> (dozens to hundreds of palaces held in rotation). Scott Hagwood's method of harvesting rooms from architecture magazines at ten loci per room is a clean example of manufacturing loci at volume.</p>
+
+        <h4>Virtual palaces</h4>
+        <p>Video-game maps, film sets and buildings from novels all work, and are popular precisely because they are explored repeatedly and have strong, distinct landmarks. The requirement is not that the place is real, only that you can walk it without effort.</p>
+      </div>
+    </div>
+
+    <!-- 02 -->
+    <div class="tech reveal" id="t02">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <rect x="8" y="12" width="40" height="32" rx="6" stroke="#b18cff" stroke-width="1.3" fill="rgba(177,140,255,.08)"/>
+            <circle class="bob-soft" cx="22" cy="26" r="5" fill="#ffc46b" opacity=".85"/>
+            <path class="bob-soft-2" d="M12 40 L22 30 L30 36 L38 24 L48 40 Z" fill="rgba(79,227,224,.25)" stroke="#4fe3e0" stroke-width="1.2"/>
+          </svg>
+        </span>
+        <span class="tag">02 · Foundation</span>
+        <h3>Mnemonic images</h3>
+        <p class="who">The unit of currency in every system on this page</p>
+      </div>
+      <div>
+        <p>A mnemonic image is a picture that stands in for a piece of information. The standard worked example: to hold the Spanish <em>dormir</em> ("to sleep"), picture a dorm room — the sound is reachable, the picture is concrete, and you can sleep in it.</p>
+        <h4>Rules that hold across all systems</h4>
+        <ul>
+          <li><strong>Concrete beats abstract.</strong> Anything you could photograph. Abstractions are converted before placement, never placed raw.</li>
+          <li><strong>Interaction, not proximity.</strong> The image must do something to the locus — a horse kicking the kettle across the counter, not a horse standing near it.</li>
+          <li><strong>Exaggerate scale, number and physics.</strong></li>
+          <li><strong>Recruit more than sight.</strong> Sound, smell, texture and physical sensation each add a retrieval route at almost no time cost.</li>
+          <li><strong>Emotional loading works.</strong> Funny, disgusting, violent or obscene images survive better, and competitors' private image sets are frequently unprintable for exactly that reason.</li>
+          <li><strong>Self-generated beats borrowed.</strong> Your own relatives and your own school beat a list copied from a book.</li>
+          <li><strong>First image wins.</strong> Under time, take what the system produces and place it. Hunting for a better picture is the largest time sink for intermediates.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 03 -->
+    <div class="tech reveal" id="t03">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <rect x="8" y="10" width="40" height="36" rx="6" stroke="#ffc46b" stroke-width="1.3" fill="rgba(255,196,107,.06)"/>
+            <path class="bob-soft" d="M16 20h24M16 28h18M16 36h20" stroke="#4fe3e0" stroke-width="1.5" stroke-linecap="round"/>
+            <circle class="pulse-dot" cx="42" cy="18" r="3" fill="#ff5da2"/>
+          </svg>
+        </span>
+        <span class="tag">03 · Foundation</span>
+        <h3>SMASHIN' SCOPE and SEM Cubed</h3>
+        <p class="who">Checklists for making images stick</p>
+      </div>
+      <div>
+        <p><strong>SMASHIN' SCOPE</strong> is a mnemonic for the qualities that make an image memorable — among them synaesthesia, movement, association, symbolism, humour, imagination, number, colour, order, exaggeration and sequencing. It is used as a prompt when an image refuses to form: run the list, and one of the dimensions will suggest the fix.</p>
+        <p><strong>SEM Cubed</strong> is a different animal — a scheme for generating ten thousand pegs by combining a 10×10 grid of cells with Major System images, giving an addressable space far larger than a normal peg list.</p>
+      </div>
+    </div>
+
+    <!-- 04 -->
+    <div class="tech reveal" id="t04">
+      <div class="tech-label">
+        <span class="tag">04 · Foundation</span>
+        <h3>The link and story methods</h3>
+        <p class="who">The beginner's tool, and a within-locus tool for experts</p>
+      </div>
+      <div>
+        <p>Chain each image to the next: item 1 acts on item 2, item 2 acts on item 3. The story method is the same with narrative glue, and exaggeration is encouraged.</p>
+        <div class="pair">
+          <div><h5>Why it's taught first</h5><p>No palace needed, learnable in minutes, and fine for short lists. It also builds the interaction habit the palace depends on.</p></div>
+          <div><h5>Why competitors move on</h5><p>Errors propagate — lose one link and everything after is gone — and there is no random access to item 34 without replaying 33 items.</p></div>
+        </div>
+        <p>It survives at elite level <em>inside</em> a locus: when several images share one stop, they are linked to each other so the sub-order holds while the route carries the global order.</p>
+      </div>
+    </div>
+
+    <!-- 05 -->
+    <div class="tech reveal" id="t05">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <path d="M12 40 V18 l8-6 8 6 v22 M28 18 l8-6 8 6 v22" stroke="#b18cff" stroke-width="1.3" fill="rgba(177,140,255,.08)"/>
+            <circle class="pulse-dot" cx="20" cy="28" r="2.5" fill="#4fe3e0"/>
+            <circle class="pulse-dot-2" cx="36" cy="28" r="2.5" fill="#ffc46b"/>
+            <circle class="pulse-dot-3" cx="20" cy="38" r="2.5" fill="#ff5da2"/>
+          </svg>
+        </span>
+        <span class="tag">05 · Foundation</span>
+        <h3>Peg lists</h3>
+        <p class="who">Alphabet pegs · number pegs · any ordered list you already know</p>
+      </div>
+      <div>
+        <p>A peg list uses ordered <em>pegs</em> instead of locations. You already know the alphabet, the numbers, the months, the days, the zodiac — each of those is a ready-made ordered index, and any of them can carry a list.</p>
+
+        <h4>Alphabet pegs</h4>
+        <p>Assign an image to each letter (A—alligator, B—bear, C—cow, D—duck…), convert each fact to an image, then link the pairs: the alligator swims in water for hydrogen, the bear floats away holding balloons for helium, a battery-powered cow for lithium, the duck eats a berry for beryllium. Recall by walking the alphabet. Beyond 26 items, switch to number pegs or a palace.</p>
+
+        <h4>Number pegs</h4>
+        <p>Images for 1–10 (often rhymes: one—gun, two—shoe, three—tree), then link the list to them. Shoot the bread with the gun, put the apple in the shoe, shake cabbages out of the tree.</p>
+
+        <h4>Any known sequence</h4>
+        <p>Months, weekdays, zodiac signs, series titles — all work as peg lists. The only requirement is that you already know the order cold.</p>
+      </div>
+    </div>
+
+    <!-- 06 -->
+    <div class="tech reveal" id="t06">
+      <div class="tech-label">
+        <span class="tag">06 · Foundation</span>
+        <h3>Chunking and group compression</h3>
+        <p class="who">Reduce what has to be stored before you store it</p>
+      </div>
+      <div>
+        <h4>Chunking</h4>
+        <p>Break material into small groups — the reason a phone number written 555-555-1212 is easier than the same ten digits run together. Group by order, by category, by whatever structure the data offers.</p>
+
+        <h4>Group compression</h4>
+        <p>Where a list repeats values, memorise the <em>pattern</em> rather than the items. A sleep log reading good, good, bad, bad, bad, good, good, bad, good has only two states; store the two state names plus the run lengths 2-3-2-1-1 as a single number, and the list is losslessly recovered.</p>
+        <p>The same trick works on structured lists: seven database triggers collapse to "two prefixes × three actions, plus one exception". Often identifying the pattern is all the memorising required.</p>
+      </div>
+    </div>
+
+    <!-- 07 -->
+    <div class="tech reveal" id="t07">
+      <div class="tech-label">
+        <span class="tag">07 · Foundation</span>
+        <h3>Acronyms and acrostics</h3>
+        <p class="who">The everyday mnemonics, and where their limits are</p>
+      </div>
+      <div>
+        <ul>
+          <li><strong>Acronym:</strong> first letters combined into a pronounceable word — ROY G. BIV for the spectrum.</li>
+          <li><strong>Acrostic:</strong> first letters expanded into a phrase — "Richard Of York Gave Battle In Vain" for the same list, or "Old People From Texas Eat Spiders" for the cranial bones (occipital, parietal, frontal, temporal, ethmoid, sphenoid).</li>
+        </ul>
+        <p>Both are heavily used in medical education and both share one weakness: they preserve order and first letters but not content, so they only work when you already know the items and need the sequence. Nothing about "ROY G. BIV" tells you what the colours are.</p>
+      </div>
+    </div>
+
+    <!-- 08 -->
+    <div class="tech reveal" id="t08">
+      <div class="tech-label">
+        <span class="tag">08 · Foundation</span>
+        <h3>Rhyme, rhythm and song</h3>
+        <p class="who">The oldest transmission technology there is</p>
+      </div>
+      <div>
+        <p>Metre and rhyme constrain what word can come next, which is why oral traditions are verse and why older poetry rhymes so insistently — it was engineered for memory in a world short of paper. Three practical forms:</p>
+        <ul>
+          <li><strong>Repetition with rhythm</strong> — give a sentence a metre, then repeat it.</li>
+          <li><strong>Rhyming</strong> — strongest combined with metre.</li>
+          <li><strong>Song</strong> — a melodic line, or a whole song. Tom Lehrer's Element Song is the standard demonstration of how far this scales.</li>
+        </ul>
+        <p>Katie Kermode has mentioned setting lists to a television theme tune — evidence that even at world-record level the crude tools still earn their place.</p>
+      </div>
+    </div>
+
+    <!-- ================= PART II ================= -->
+    <div class="part reveal">
+      <div class="illust" aria-hidden="true">
+        <svg viewBox="0 0 140 140" fill="none">
+          <rect x="22" y="30" width="96" height="80" rx="10" stroke="#ffc46b" stroke-width="1.4" fill="rgba(255,196,107,.06)"/>
+          <text x="40" y="78" fill="#4fe3e0" font-family="ui-monospace,monospace" font-size="22" letter-spacing="4">314</text>
+          <path class="bob-soft" d="M98 48c6 8 14 12 14 22a14 14 0 1 1-28 0c0-10 8-14 14-22z" fill="#ff5da2" opacity=".8"/>
+          <circle class="glow-ring" cx="70" cy="70" r="58" stroke="rgba(79,227,224,.3)" fill="none"/>
+        </svg>
+      </div>
+      <div class="part-copy">
+        <span>Part II</span>
+        <h3>Number systems</h3>
+        <p>Digits have no shape, sound or meaning, so every technique here is a scheme for giving them one. The ten systems below form a density ladder — one digit per image at the top, three digits or two cards per image at the bottom — and the whole economics of memory sport is contained in that progression. Choose one and commit: switching alphabets later invalidates everything already stored in the old one.</p>
+      </div>
+    </div>
+
+    <div class="tech reveal">
+      <div class="tech-label">
+        <span class="tag">Orientation</span>
+        <h3>The density ladder</h3>
+        <p class="who">Read this table first; the rest of Part II is its footnotes</p>
+      </div>
+      <div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Tier</th><th>Systems</th><th>Images to build</th><th>Digits per image</th><th>Digits per locus (3 images)</th></tr></thead>
+            <tbody>
+              <tr><td>Starter</td><td>Number shape · number rhyme</td><td>10</td><td>1</td><td>3</td></tr>
+              <tr><td>2-digit</td><td>Major · Dominic · CV · Shaper</td><td>100</td><td>2</td><td>6</td></tr>
+              <tr><td>Person–action</td><td>Dominic (paired)</td><td>100 + 100</td><td>4 per image</td><td>12</td></tr>
+              <tr><td>PAO</td><td>Person–Action–Object</td><td>300</td><td>6 per scene</td><td>6</td></tr>
+              <tr><td>3-digit</td><td>Major/CVC 000–999 · Ben</td><td>1,000</td><td>3</td><td>9</td></tr>
+              <tr><td>2-card</td><td>Shadow · Trochee</td><td>1,352</td><td>2 cards</td><td>4–6 cards</td></tr>
+              <tr><td>2-card (full)</td><td>Ben cards</td><td>2,704</td><td>2 cards</td><td>6 cards</td></tr>
+              <tr><td>4-digit</td><td>10,000-image systems</td><td>10,000</td><td>4</td><td>12</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Two things follow. First, the build cost rises far faster than the throughput — going from 100 images to 1,352 is a thirteenfold increase in work for a doubling of density, which is why most people should stop at the second or fourth row. Second, the number that actually matters in cards is not digits per image but <strong>retrievals per deck</strong>: a 1-card system and a PAO system both require 52 lookups, while a 2-card system requires 26.</p>
+      </div>
+    </div>
+
+    <!-- 09 -->
+    <div class="tech reveal" id="t09">
+      <div class="tech-label">
+        <span class="tag">09 · Numbers</span>
+        <h3>Number shape and number rhyme</h3>
+        <p class="who">Ten images · Buzan's "minor" systems · the first thing anyone builds</p>
+      </div>
+      <div>
+        <p>Two ways to give a single digit an image: <strong>shape</strong> finds a picture resembling the written digit, <strong>rhyme</strong> finds a picture whose name rhymes with the digit's name. Tony Buzan called these the <em>minor</em> systems for numbers, in contrast to the <em>Major</em> system — which is where the latter's name comes from. Neither is competitive, and both are still the standard first exercise, because they teach the fundamental workflow (digit → image → story or palace) with no phonetic overhead at all.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Digit</th><th>Shape — alternatives</th><th>Rhyme — alternatives</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>ball · egg · ring · hoop</td><td>hero</td></tr>
+              <tr><td>1</td><td>pencil · candle · pole · magic wand</td><td>gun · bun · sun · nun</td></tr>
+              <tr><td>2</td><td>swan · duck</td><td>shoe · zoo</td></tr>
+              <tr><td>3</td><td>heart on its side · handcuffs · bird's wings</td><td>tree · bee · key</td></tr>
+              <tr><td>4</td><td>sailboat · flag · chair</td><td>door · gore</td></tr>
+              <tr><td>5</td><td>hook · seahorse · pregnant woman</td><td>hive · knives</td></tr>
+              <tr><td>6</td><td>golf club · cherry · elephant's trunk · whistle</td><td>sticks · chicks</td></tr>
+              <tr><td>7</td><td>scythe · cliff · boomerang · axe</td><td>heaven</td></tr>
+              <tr><td>8</td><td>hourglass · snowman</td><td>gate · weight · bait · plate</td></tr>
+              <tr><td>9</td><td>balloon on a stick · flag · tadpole · cat's tail</td><td>wine · vine</td></tr>
+              <tr><td>10</td><td>bat and ball</td><td>hen · pen</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Worked example — shapes, an address</h4>
+        <p>"639 Pine Street." 6 = a cherry, 3 = a butterfly, 9 = a balloon. You throw the cherry at the butterfly, which catches it and lands on the balloon; the whole scene is then tied to a pine tree. Three digits, one small story, no palace needed.</p>
+
+        <h4>Worked example — rhymes, a four-digit number</h4>
+        <p><span class="chip">4314</span> → door, tree, gun, door. A giant door falls on a tree, knocking it onto a gun, which fires at another door. The repeated 4 is why the door appears twice, and why the story has to preserve which door came first — a limitation you feel immediately, and the reason people move on.</p>
+
+        <h4>Worked example — as a peg list</h4>
+        <p>To hold the ten most populous countries in order, hang each on its positional peg: China shot from the gun (1), India crammed into the shoe (2), the USA growing on the tree (3), Indonesia behind the door (4), and so on. Because shape and rhyme give you two independent sets of ten, you can run two lists in parallel without collision.</p>
+
+        <h4>Worked example — a ten-item list on rhyme pegs</h4>
+        <p>Bread, milk, eggs, cheese, apples, coffee, soap, batteries, stamps, bin bags — hung on gun, shoe, tree, door, hive, sticks, heaven, gate, vine, hen:</p>
+        <ol class="journey" style="margin-top:14px">
+          <li><b>1 — gun</b><span>A shotgun fires a loaf of <em>bread</em>, which explodes into crumbs.</span></li>
+          <li><b>2 — shoe</b><span>A shoe overflowing with <em>milk</em>, spilling across the floor.</span></li>
+          <li><b>3 — tree</b><span>A tree hung with hundreds of <em>eggs</em> instead of fruit, dripping yolk.</span></li>
+          <li><b>4 — door</b><span>A door made entirely of <em>cheese</em>, with mouse holes chewed through it.</span></li>
+          <li><b>5 — hive</b><span>Bees carrying <em>apples</em> into the hive, far too heavy to fly with.</span></li>
+          <li><b>6 — sticks</b><span>Sticks stirring an enormous vat of boiling <em>coffee</em>.</span></li>
+          <li><b>7 — heaven</b><span>Angels sliding off clouds slippery with <em>soap</em>.</span></li>
+          <li><b>8 — gate</b><span>A gate powered by <em>batteries</em>, sparking as it swings.</span></li>
+          <li><b>9 — vine</b><span>A vine growing <em>stamps</em>, which peel off and stick to your hands.</span></li>
+          <li><b>10 — hen</b><span>A hen laying <em>bin bags</em> instead of eggs.</span></li>
+        </ol>
+        <p>Ask for item seven and you go straight to heaven rather than replaying the list — the property a chain does not have. This is also why peg lists and palaces are different tools: pegs give random access from a list you already know, palaces give unlimited extensibility.</p>
+
+        <div class="callout">
+          <p><strong>Variants.</strong> Beyond shape and rhyme there are number-sound and number-motion associations — a digit cued by a noise or by a gesture. Some people find sound-based pegs markedly stickier than visual ones, which is worth testing before assuming shapes are the default.</p>
+        </div>
+
+        <h4>Limits</h4>
+        <p>Ten images means one digit per image, repeated digits produce repeated pictures, and reliability collapses past roughly eight digits. Treat this tier as a two-day exercise whose purpose is to prove to yourself that the conversion works.</p>
+      </div>
+    </div>
+
+    <!-- 10 -->
+    <div class="tech reveal" id="t10">
+      <div class="tech-label">
+        <span class="tag">10 · Numbers</span>
+        <h3>The Shaper System</h3>
+        <p class="who">Erol Ozvatan · number shapes extended across the full 00–99</p>
+      </div>
+      <div>
+        <p>A two-digit "number-to-image generator" in which every pair from 00 to 99 gets a lookalike image derived from the <em>combined outline</em> of both digits. With the ten single-digit shapes added it totals 110 images, and Ozvatan documents it (in his book <em>How To Memorize</em>) as usable for decimal digits, binary, playing cards, images, words, memory palaces, lists, and names and faces — a single visual logic across every discipline.</p>
+
+        <h4>How the derivation works</h4>
+        <ul>
+          <li><span class="chip">19</span> → an <strong>elephant</strong>: the 1 is the back and tail, the loop of the 9 is the ear and trunk.</li>
+          <li><span class="chip">20</span> → a <strong>snail</strong>: the 2 is the body and head, the 0 is the shell.</li>
+          <li><span class="chip">88</span> → <strong>weights</strong>: two dumbbell circles side by side.</li>
+        </ul>
+
+        <h4>The published 00–99 list</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Decade</th><th>Images</th></tr></thead>
+            <tbody>
+              <tr><td>00–09</td><td>eggs · shield &amp; spear · dinosaur · fork · knife &amp; chopping board · hand · frying pan · paint roller · pool 8-ball · boxing glove</td></tr>
+              <tr><td>10–19</td><td>stick &amp; drum · two drumsticks · playground slide · bow &amp; arrow · red rose · man pushing wheelchair · pointing finger · harp · broom &amp; snowman · elephant</td></tr>
+              <tr><td>20–29</td><td>snail · dollar sign · high heels · swan · alarm clock · Christmas tree · kettle · trowel · crocodile · gondola</td></tr>
+              <tr><td>30–39</td><td>heart/lips · lips with cigarette · teeth/shark · seagull · goat · crane hook · lips with pipe · rocket · Beetle car · lollipop</td></tr>
+              <tr><td>40–49</td><td>cement mixer · jet ski · horse head · fish · umbrella · snake · seahorse · chihuahua · pickup van · mice</td></tr>
+              <tr><td>50–59</td><td>tractor · pipe wrench · playing cards · handcuffs · chair · wheelbarrow · forklift · anvil &amp; hammer · scooter · bull</td></tr>
+              <tr><td>60–69</td><td>monkey · fishing tackle · cat · bee · golf club &amp; flag · muscle arm · two cherries · hanging rope · pram · yin-yang</td></tr>
+              <tr><td>70–79</td><td>cocktail straw · fire extinguisher · water pump · camel · handgun · exercise bike · saxophone · two-man rowing · shopping cart · axe &amp; farmer</td></tr>
+              <tr><td>80–89</td><td>baby dummy · violin · long-haired woman · mask · bride &amp; groom · girl on unicycle · girl with whistle · frog's eyes &amp; mouth · weights · snorkel</td></tr>
+              <tr><td>90–99</td><td>turtle · spaceman · lion · butterfly · dolphin · squirrel · key &amp; padlock · old man with stick · cyclist with helmet · balloons</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>The alphabet version</h4>
+        <p>The same principle covers A–Z, which makes the system unusually good for mixed alphanumeric material such as registration plates and passwords: A = Eiffel Tower or tent · B = sunglasses · C = banana · D = bow or protractor · E = comb or trident · F = toothbrush or crutch · G = Pacman or ear · H = step ladder · I = flute or candle · J = hockey stick · K = ballerina · L = ruler or Allen key · M = spider · N = fence · O = ring or tyre · P = flag on a pole · Q = magnifying glass or tiara · R = pliers · S = snake or hook · T = cross or hammer · U = cup, horseshoe or magnet · V = ice-cream cone · W = vampire teeth · X = scissors · Y = slingshot or wine glass · Z = zebra or escalator.</p>
+
+        <h4>Worked example</h4>
+        <p><span class="chip">192088</span> → 19 · 20 · 88 → <strong>elephant · snail · weights</strong>. An elephant balances on a snail, which is straining under a pair of dumbbells. Six digits, three images, one locus — and each image is confirmable against the digits themselves, so a half-remembered picture can often be reconstructed from the shape rather than guessed.</p>
+
+        <div class="pair">
+          <div><h5>Why people choose it</h5><p>No phonetic abstraction: the image is cued by the same visual channel that reads the digits, so recognition is immediate rather than decoded. Art of Memory describes it explicitly as a simpler alternative to the Major System, and it is the usual recommendation for anyone who finds sounds-not-letters frustrating.</p></div>
+          <div><h5>Why elites don't use it</h5><p>The images are constrained by what the digits happen to look like, so some entries are forced, and there is no principled extension to 000–999. The systems that win world championships all scale to a thousand images; this one stops at 110.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 11 -->
+    <div class="tech reveal" id="t11">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <text x="10" y="34" fill="#4fe3e0" font-family="ui-monospace,monospace" font-size="14">0–9</text>
+            <path class="dash-flow" d="M8 42 H48" stroke="#ff5da2" stroke-width="1.4"/>
+            <circle class="pulse-dot" cx="44" cy="18" r="6" fill="rgba(255,196,107,.2)" stroke="#ffc46b" stroke-width="1.2"/>
+            <text x="40" y="21" fill="#ffc46b" font-family="ui-monospace,monospace" font-size="8">T</text>
+          </svg>
+        </span>
+        <span class="tag">11 · Numbers</span>
+        <h3>The Major System</h3>
+        <p class="who">The phonetic system · four centuries old · the backbone of nearly everything else</p>
+      </div>
+      <div>
+        <p>Each digit is assigned a consonant <strong>sound</strong>; vowels and the sounds <span class="chip">w</span> <span class="chip">h</span> <span class="chip">y</span> carry no value and act as free filler for building real words. Almost every advanced system in this section — Ben, Shadow, Trochee, most modern PAO sets, Alex Mullen's and Katie Kermode's card systems — is built on this code. If you learn one thing in Part II, learn this.</p>
+
+        <h4>Four hundred years of revision</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Date</th><th>Figure</th><th>Contribution</th></tr></thead>
+            <tbody>
+              <tr><td>1634</td><td>Pierre Hérigone</td><td>The earliest version, using consonants <em>and</em> vowels: 1=p/a, 2=b/e, 3=c/i, 4=d/o, 5=t/u, 6=f/ar, 7=g/er, 8=l/ir, 9=m/or, 0=n/ur. 314159 encodes as "cadator".</td></tr>
+              <tr><td>1648</td><td>Johann Just Winkelmann, writing as Stanislaus Mink von Wennsshein</td><td>Developed the method and published it in German — the usual "founding" date given for the system.</td></tr>
+              <tr><td>1730</td><td>Richard Grey, <em>Memoria Technica</em></td><td>Alternating consonants and vowels, anticipating the Ben System by nearly three centuries: 0=z/y, 1=b/a, 2=d/e, 3=t/i, 4=f/o, 5=l/u, 6=s/au, 7=p/oi, 8=k/ei, 9=n/ou. 10="az", 325="tel", 1921="aneb". These were nonsense words, not images.</td></tr>
+              <tr><td>1808</td><td>Gregor von Feinaigle, <em>The New Art of Memory</em></td><td>First version resembling the modern one, mapping digits to consonant <em>sounds</em>: 0=s/x/z, 1=t, 2=n, 3=m, 4=r, 5=l, 6=d, 7=c/k/g/q, 8=b/h/v/w, 9=p/f.</td></tr>
+              <tr><td>1820s</td><td>Aimé Paris</td><td>Modified Feinaigle into essentially the modern form, and was probably the first to publish it. Some argue it should be called the Paris System.</td></tr>
+              <tr><td>1840s</td><td>Carl Otto Reventlow · Francis Fauvel-Gouraud</td><td>Reventlow produced the German version; Gouraud used Paris's form in <em>Phreno-Mnemotechny</em> (1845) and developed the mnemotechnic-words application for dates.</td></tr>
+              <tr><td>19th c.</td><td>Major Bartłomiej Beniowski · Marcus Dwight Larrowe ("Silas Loisette")</td><td>Beniowski's dictionary contains the modern version, and some believe the "Major" in the system's name refers to him — disputed. Larrowe taught it commercially in the United States.</td></tr>
+              <tr><td>1936</td><td>Ernest Wood</td><td>Claimed to have modernised Feinaigle, though Gouraud had published nearly the same version a century earlier — and Wood had studied Gouraud.</td></tr>
+              <tr><td>20th c.</td><td>Martin Gardner · Harry Lorayne · Tony Buzan</td><td>Gardner's mathematical-puzzles account and Lorayne's books popularised it; Buzan supplied the "Major versus minor" naming.</td></tr>
+              <tr><td>2000s</td><td>Ben Pridmore</td><td>Put the vowels back, producing the Ben System (technique 15).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>The modern table</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Digit</th><th>Sounds</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>s, z, soft c</td><td>"z" begins "zero"</td></tr>
+              <tr><td>1</td><td>t, d (some add th)</td><td>one downstroke each; near-identical mouth position</td></tr>
+              <tr><td>2</td><td>n</td><td>two downstrokes</td></tr>
+              <tr><td>3</td><td>m</td><td>three downstrokes</td></tr>
+              <tr><td>4</td><td>r</td><td>last letter of "fou<b>r</b>"</td></tr>
+              <tr><td>5</td><td>l</td><td>Roman numeral L = 50</td></tr>
+              <tr><td>6</td><td>sh, soft ch, j, soft g, zh</td><td>cursive j resembles a 6</td></tr>
+              <tr><td>7</td><td>k, hard c, hard g, hard ch (loch), q, qu</td><td>K is two sevens joined</td></tr>
+              <tr><td>8</td><td>f, v, ph, gh as in "enough"</td><td>cursive f loops like an 8</td></tr>
+              <tr><td>9</td><td>p, b</td><td>P mirrors a 9; b is a rotated 9</td></tr>
+              <tr><td>—</td><td>all vowels, w, h, y</td><td>ignored; free filler</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>The structural insight</h4>
+        <p>The pairs are <strong>unvoiced and voiced versions of the same mouth position</strong>. Say "fuhhh" then "vuhhh" — tongue and lips identical, vocal cords the only difference. The same holds for t/d, p/b, sh/zh and k/g. The table is therefore five articulatory positions, not ten arbitrary rules.</p>
+
+        <h4>Every edge case, in one place</h4>
+        <ul>
+          <li><strong>Double letters count once</strong> when the sound is heard once: <em>tattoo</em> is 1-1 (T then T), not 11-11.</li>
+          <li><strong>Silent letters vanish:</strong> the b in <em>thumb</em>, the k in <em>knee</em>.</li>
+          <li><strong>Spelling is irrelevant:</strong> <em>fire, enough, photograph, stuff</em> all encode 8. <em>Coast</em> and <em>ghost</em> both open on 7.</li>
+          <li><strong>X</strong> is usually 70 (a "ks" sound, as in <em>box</em>), but takes the sound it actually has — 0 in <em>xylophone</em>.</li>
+          <li><strong>NG</strong> (as in <em>sing</em>) is a genuine disagreement: variously encoded 2, 7 or 27. Pick one and never revisit it.</li>
+          <li><strong>TH</strong> is added to 1 by some and to 8 by others; both are defensible.</li>
+          <li><strong>Soft versus hard:</strong> soft c = 0 but hard c = 7; soft g = 6 but hard g = 7. QU = 7.</li>
+          <li><strong>Other languages</strong> need adjustment: b and v merge in Spanish and Hebrew, and Polish devoices final consonants, so <em>klub</em> ends on a "p" sound and encodes 9.</li>
+        </ul>
+
+        <h4>A complete worked 00–99 list</h4>
+        <p>One legitimate set, generated from the table above. Every entry's first two consonant sounds encode its number; use it as raw material rather than gospel, since self-generated images always outperform borrowed ones.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Decade</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead>
+            <tbody>
+              <tr><td><b>0–</b></td><td>sauce</td><td>seed</td><td>sun</td><td>sumo</td><td>sari</td><td>sail</td><td>sash</td><td>sock</td><td>sofa</td><td>soap</td></tr>
+              <tr><td><b>1–</b></td><td>toes</td><td>toad</td><td>tin</td><td>tomb</td><td>tyre</td><td>towel</td><td>dish</td><td>tack</td><td>dove</td><td>tub</td></tr>
+              <tr><td><b>2–</b></td><td>nose</td><td>net</td><td>nun</td><td>gnome</td><td>Nero</td><td>nail</td><td>notch</td><td>neck</td><td>knife</td><td>nib</td></tr>
+              <tr><td><b>3–</b></td><td>mouse</td><td>mat</td><td>moon</td><td>mummy</td><td>mower</td><td>mule</td><td>match</td><td>mug</td><td>movie</td><td>map</td></tr>
+              <tr><td><b>4–</b></td><td>rice</td><td>rat</td><td>rain</td><td>ram</td><td>rower</td><td>rail</td><td>roach</td><td>rock</td><td>roof</td><td>rope</td></tr>
+              <tr><td><b>5–</b></td><td>lasso</td><td>lid</td><td>lion</td><td>lamb</td><td>lyre</td><td>lily</td><td>leech</td><td>log</td><td>leaf</td><td>lip</td></tr>
+              <tr><td><b>6–</b></td><td>cheese</td><td>sheet</td><td>chain</td><td>jam</td><td>chair</td><td>jail</td><td>judge</td><td>chalk</td><td>chef</td><td>sheep</td></tr>
+              <tr><td><b>7–</b></td><td>case</td><td>cat</td><td>can</td><td>comb</td><td>car</td><td>coal</td><td>cage</td><td>cake</td><td>coffee</td><td>cape</td></tr>
+              <tr><td><b>8–</b></td><td>face</td><td>food</td><td>fan</td><td>foam</td><td>fire</td><td>file</td><td>fish</td><td>fig</td><td>fife</td><td>fob</td></tr>
+              <tr><td><b>9–</b></td><td>bus</td><td>bat</td><td>bone</td><td>bomb</td><td>bear</td><td>bell</td><td>beach</td><td>book</td><td>beehive</td><td>baboon</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Read across: row <b>3–</b>, column <b>4</b> is 34 = mower. Note the internal consistency — every entry in row 7 opens on a K sound, every entry in column 2 closes on an N sound — which is what makes a phonetic table self-repairing when an image is half-forgotten. Extra consonants beyond the two you need are harmless: <em>toadstool</em> also works for 11, alongside toad, Data, dude, deed, dad and tattoo.</p>
+
+        <h4>Extending to 000–999</h4>
+        <p>The same rules with three consonant slots: 314 → M-T-R → <em>motor</em> · 592 → L-P-N → <em>lapin</em> · 701 → K-S-T → <em>cassette</em> · 845 → F-R-L → <em>fairyland</em> · 273 → N-K-M → <em>nickname</em>. The thousand-image build takes weeks to draft and months to drill, and buys three digits per retrieval instead of two.</p>
+        <p>Extra consonants beyond the ones you need are harmless — <em>toadstool</em> works for 11 because the first two consonant sounds are T and D. Other legitimate options for 11 include toad, Data, dude, deed, dad and tattoo; pick the one you can see most vividly.</p>
+
+        <h4>Worked examples</h4>
+        <ul>
+          <li><strong>Pi, 3.14159…</strong> — by pairs: 31 = mat, 41 = rod, 59 = lip. A mat rolled round a rod, being kissed by an enormous lip, placed at the first three loci. (Pridmore has taken this method to 50,000 digits.)</li>
+          <li><strong>Phone number 758-1234</strong> — 75 = coal, 81 = food, 12 = tin, 34 = mare: a lump of coal in your food, tipped from a tin, fed to a mare.</li>
+          <li><strong>Founding of Rome, 753 BCE</strong> — 753 → K-L-M → <em>column</em>. Rome is full of columns, so the fact needs no palace at all.</li>
+          <li><strong>Columbus, 1492</strong> — 1-4-9-2 → T-R-P-N → <em>tarpon</em>, or <em>terrapin</em>: a giant fish carrying the Santa María.</li>
+          <li><strong>2174140</strong> — → <em>hindquarters</em>: twelve letters carried by a single word.</li>
+        </ul>
+
+        <h4>Full walkthrough — twenty digits of pi</h4>
+        <p><span class="chip">3.14159265358979323846</span>, in pairs, using the list above, placed two per locus along a hallway:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Pair</th><th>Sounds</th><th>Image</th><th>Locus</th><th>Scene</th></tr></thead>
+            <tbody>
+              <tr><td>14</td><td>t, r</td><td>tyre</td><td rowspan="2">1 · front door</td><td rowspan="2">A tyre rolls through the doorway and crushes a lily flat.</td></tr>
+              <tr><td>15</td><td>t, l</td><td>towel</td></tr>
+              <tr><td>92</td><td>b, n</td><td>bone</td><td rowspan="2">2 · hall mirror</td><td rowspan="2">A bone smashes the mirror; a beach pours out of the crack.</td></tr>
+              <tr><td>65</td><td>j, l</td><td>jail</td></tr>
+              <tr><td>35</td><td>m, l</td><td>mule</td><td rowspan="2">3 · radiator</td><td rowspan="2">A mule kicks the radiator, and the sheep hiding behind it bolts.</td></tr>
+              <tr><td>89</td><td>f, b</td><td>fob</td></tr>
+              <tr><td>79</td><td>k, p</td><td>cape</td><td rowspan="2">4 · kitchen door</td><td rowspan="2">A cape hangs on the handle; a gnome is trying to pull it down.</td></tr>
+              <tr><td>32</td><td>m, n</td><td>moon</td></tr>
+              <tr><td>38</td><td>m, v</td><td>movie</td><td rowspan="2">5 · kettle</td><td rowspan="2">A film projects onto the steam; a rower paddles across the counter.</td></tr>
+              <tr><td>46</td><td>r, ch</td><td>roach</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Ten images, five loci, twenty digits. To recall, walk the hallway and decode each picture back through the table — tyre gives T and R, which is 14. The same structure scales without modification: two hundred loci hold eight hundred digits.</p>
+
+        <h4>Building and drilling</h4>
+        <ol>
+          <li><strong>Build 00–99 first</strong>, plus a separate set for 0–9 (110 images total). That is enough for a number of any length.</li>
+          <li><strong>Premade beats improvised.</strong> Generating images on the fly works but is measurably slower; a frozen dictionary is the point.</li>
+          <li><strong>Prefer concrete, actable nouns</strong>, and screen the whole list for lookalikes before freezing it.</li>
+          <li><strong>Drill with a random number generator</strong>, converting without memorising — the goal is recognition speed, not storage.</li>
+          <li><strong>Use spaced repetition</strong> on the table itself, and only then start using it on real material.</li>
+          <li><strong>Expand to 000–999 later</strong> as a separate project. A thousand images gives three digits per retrieval and nine per locus, and is standard at elite level.</li>
+        </ol>
+
+        <h4>Personal variants at the top of the sport</h4>
+        <ul>
+          <li><strong>Derren Brown</strong> uses f and v for 5, since "five" begins with f and contains a v.</li>
+          <li><strong>Yanjaa</strong> uses 0=p, 1=t, 2=n, 3=m, 4=r, 5=s, 6=b, 7=l, 8=f/v, 9=g.</li>
+          <li><strong>Steffen Bütow's Twin System</strong> abandons sound for shape: 0=D, 1=T, 2=N, 3=M, 4=K, 5=S, 6=G, 7=L, 8=B, 9=P.</li>
+          <li><strong>Harold Mangum</strong> teaches fixed syllables: suh, tuh, nuh, muh, ruh, luh, shuh, cuh, fuh, puh.</li>
+        </ul>
+
+        <div class="callout">
+          <p><strong>A parallel invention.</strong> The Indian <em>Kaṭapayādi</em> system encodes digits in consonants in a closely analogous way, with vowels counting as zero. Its oldest surviving use is in the <em>Grahacāraṇibandhana</em> of the Kerala astronomer Haridatta, dated <strong>683 CE</strong> — roughly a thousand years before Hérigone. It was used to encode pi to more than thirty decimal places inside a Sanskrit verse, and to name and number the 72 melakarta ragas of Carnatic music. Tamil practice added leading vowels so the encoded strings remained grammatical words.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12 -->
+    <div class="tech reveal" id="t12">
+      <div class="tech-label">
+        <span class="tag">12 · Numbers</span>
+        <h3>The 2-digit CV system</h3>
+        <p class="who">Consonant then vowel · built as an on-ramp to a 3-digit CVC system</p>
+      </div>
+      <div>
+        <p>A deliberate simplification of the Major System, developed on the Art of Memory forum: the first digit becomes a <strong>consonant</strong>, the second becomes a <strong>vowel</strong>. Each digit maps to exactly one sound rather than a sound class, so there is no letters-versus-sounds confusion to trip over, and every pair yields a pronounceable syllable. Its real selling point is the upgrade path — add a third slot and you have the CVC structure of the Ben System.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Digit</th><th>Consonant (first)</th><th>Vowel (second)</th><th>As in</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>S / Z</td><td>O</td><td>boat</td></tr>
+              <tr><td>1</td><td>T</td><td>I</td><td>beet</td></tr>
+              <tr><td>2</td><td>N</td><td>U</td><td>t<b>wo</b></td></tr>
+              <tr><td>3</td><td>M</td><td>AA</td><td>cat</td></tr>
+              <tr><td>4</td><td>R</td><td>A</td><td>father</td></tr>
+              <tr><td>5</td><td>L</td><td>AI</td><td>f<b>i</b>ve</td></tr>
+              <tr><td>6</td><td>B</td><td>IH</td><td>s<b>i</b>x</td></tr>
+              <tr><td>7</td><td>K</td><td>E</td><td>s<b>e</b>ven</td></tr>
+              <tr><td>8</td><td>F / V</td><td>EI</td><td><b>ei</b>ght</td></tr>
+              <tr><td>9</td><td>P</td><td>UH</td><td>bus</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Five of the ten vowels are self-cueing — the vowel for 2 is the one in "two", for 5 the one in "five", for 6 "six", for 7 "seven", for 8 "eight" — which makes the table unusually quick to internalise.</p>
+
+        <h4>Worked examples</h4>
+        <ul>
+          <li><span class="chip">00</span> → S + O → "SO" → <strong>soap</strong> or <strong>sofa</strong></li>
+          <li><span class="chip">11</span> → T + I → "TI" → <strong>tea</strong> or <strong>teapot</strong></li>
+          <li><span class="chip">22</span> → N + U → "NU" → <strong>newt</strong></li>
+          <li><span class="chip">44</span> → R + A → "RA" → <strong>Ra</strong> or <strong>rock</strong></li>
+          <li><span class="chip">62</span> → B + U → "BU" → <strong>boot</strong> or <strong>boomerang</strong></li>
+          <li><span class="chip">97</span> → P + E → "PE" → <strong>pen</strong> or <strong>pet</strong></li>
+        </ul>
+
+        <h4>A twenty-entry sample</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Pair</th><th>Syllable</th><th>Image</th><th>Pair</th><th>Syllable</th><th>Image</th></tr></thead>
+            <tbody>
+              <tr><td>00</td><td>SO</td><td>sofa</td><td>50</td><td>LO</td><td>loaf</td></tr>
+              <tr><td>05</td><td>SAI</td><td>psychic</td><td>55</td><td>LAI</td><td>lion</td></tr>
+              <tr><td>11</td><td>TI</td><td>teapot</td><td>62</td><td>BU</td><td>boot</td></tr>
+              <tr><td>13</td><td>TAA</td><td>tap</td><td>66</td><td>BIH</td><td>bib</td></tr>
+              <tr><td>17</td><td>TE</td><td>teddy bear</td><td>70</td><td>KO</td><td>coat</td></tr>
+              <tr><td>22</td><td>NU</td><td>newt</td><td>77</td><td>KE</td><td>kettle</td></tr>
+              <tr><td>30</td><td>MO</td><td>mobile phone</td><td>81</td><td>FI</td><td>feet</td></tr>
+              <tr><td>36</td><td>MIH</td><td>mitten</td><td>88</td><td>FEI</td><td>fable</td></tr>
+              <tr><td>44</td><td>RA</td><td>rock</td><td>97</td><td>PE</td><td>pen</td></tr>
+              <tr><td>48</td><td>REI</td><td>rain</td><td>99</td><td>PUH</td><td>puppy</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Because the consonant column never varies, the whole table decomposes into ten families of ten — every 3– image starts with M, every 7– with K. Learning it is therefore learning ten small sets rather than one hundred items, which is the practical reason people finish a CV table faster than a Major one.</p>
+
+        <div class="callout">
+          <p><strong>The reversal trick.</strong> To read a pair backwards — vowel then consonant — the system's author encases the image in ice. A frozen boot means 26 rather than 62. A single visual modifier doubles the table's reach without doubling the images.</p>
+        </div>
+
+        <p>The trade against the Major System is a smaller sound space, so a few pairs have thin candidate lists. The gain is that nothing has to be decoded, and that the extension to a thousand-image CVC set is mechanical rather than a rebuild.</p>
+      </div>
+    </div>
+
+    <!-- 13 -->
+    <div class="tech reveal" id="t13">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <circle cx="18" cy="22" r="8" stroke="#4fe3e0" stroke-width="1.3" fill="rgba(79,227,224,.1)"/>
+            <path class="bob-soft" d="M30 16c6 4 10 8 10 14a10 10 0 0 1-10 10" stroke="#ff5da2" stroke-width="1.4" fill="none"/>
+            <text x="12" y="48" fill="#ffc46b" font-family="ui-monospace,monospace" font-size="9">PA</text>
+          </svg>
+        </span>
+        <span class="tag">13 · Numbers</span>
+        <h3>The Dominic System</h3>
+        <p class="who">Dominic O'Brien · a person–action system encoding four digits per image</p>
+      </div>
+      <div>
+        <p>O'Brien began building his techniques in <strong>1987</strong>, after watching Creighton Carvello memorise a shuffled pack in under three minutes on the BBC programme <em>Record Breakers</em>. The system he arrived at replaces the Major System's objects with <strong>people</strong>, on the reasoning that human beings are the most memorable category the mind holds, and gives each person a characteristic action so that two numbers can be fused into one scene.</p>
+
+        <h4>The letter code</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Digit</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>0</th></tr></thead>
+            <tbody><tr><td>Letter</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>S</td><td>G</td><td>H</td><td>N</td><td>O</td></tr></tbody>
+          </table>
+        </div>
+        <ul>
+          <li>1–5 are simply alphabet positions: A is first, B second, through to E.</li>
+          <li>6 is <strong>S</strong>, because "six" starts with it and a great many names do too.</li>
+          <li>7 and 8 are <strong>G</strong> and <strong>H</strong>, the seventh and eighth letters — and H resembles an 8.</li>
+          <li>9 is <strong>N</strong> for "nine"; 0 is <strong>O</strong> for its shape.</li>
+          <li>The other sixteen letters go unused, which is the practical difference from a phonetic system.</li>
+        </ul>
+
+        <h4>Building it in two passes</h4>
+        <ol>
+          <li><strong>Free association first.</strong> Walk 00 to 99 and fill in every number that already means someone. O'Brien's own example is 10 for Dudley Moore, from the 1979 film <em>10</em>; a football follower gets 32 for Magic Johnson's jersey. These entries are the strongest in the finished system because the link is real rather than derived.</li>
+          <li><strong>Letters for the remainder.</strong> 11 → A.A. → Andre Agassi. 33 → C.C. → Charlie Chaplin. 16 → A.S. → Arnold Schwarzenegger.</li>
+          <li><strong>Then actions.</strong> Give each person what they are actually known for — Agassi plays tennis, Chaplin swings a cane, Capone fires a gun.</li>
+        </ol>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Number</th><th>Initials</th><th>Person</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td>10</td><td>—</td><td>Dudley Moore (from the film <em>10</em>)</td><td>playing the piano</td></tr>
+              <tr><td>11</td><td>AA</td><td>Andre Agassi</td><td>playing tennis</td></tr>
+              <tr><td>12</td><td>AB</td><td>Alexander Bell</td><td>making a phone call</td></tr>
+              <tr><td>13</td><td>AC</td><td>Al Capone</td><td>shooting a gun</td></tr>
+              <tr><td>14</td><td>AD</td><td>Antonín Dvořák</td><td>conducting</td></tr>
+              <tr><td>15</td><td>AE</td><td>Albert Einstein</td><td>writing on a blackboard</td></tr>
+              <tr><td>16</td><td>AS</td><td>Arnold Schwarzenegger</td><td>lifting weights</td></tr>
+              <tr><td>23</td><td>BC</td><td>Thor, from the strip <em>B.C.</em></td><td>riding a stone unicycle</td></tr>
+              <tr><td>32</td><td>—</td><td>Magic Johnson (jersey 32)</td><td>shooting a basketball</td></tr>
+              <tr><td>33</td><td>CC</td><td>Charlie Chaplin</td><td>swinging a cane</td></tr>
+              <tr><td>80</td><td>HO</td><td>Santa Claus ("ho ho ho")</td><td>holding his belly</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Four digits per image</h4>
+        <p>Chunk in fours, split each chunk in two: the first pair supplies the <strong>person</strong>, the second the <strong>action</strong>.</p>
+        <ul>
+          <li><span class="chip">1516</span> → 15-16 → <strong>Einstein lifting weights</strong></li>
+          <li><span class="chip">1613</span> → 16-13 → <strong>Schwarzenegger shooting a gun</strong></li>
+          <li><span class="chip">1316</span> → 13-16 → <strong>Al Capone lifting weights</strong></li>
+        </ul>
+        <p>1316 and 1613 are nearly impossible to keep apart as digits and trivially distinct as pictures. A hundred people crossed with a hundred actions gives <strong>10,000 unique four-digit images</strong> from only 200 assignments.</p>
+
+        <h4>Cards — O'Brien's actual mapping</h4>
+        <p>The rank supplies the first initial and the suit supplies the second: Ace = A, 2 = B, 3 = C, and so on to 10 = O; <strong>C</strong>lubs, <strong>D</strong>iamonds, <strong>H</strong>earts, <strong>S</strong>pades. So the Ace of Clubs is A.C., the five of diamonds is E.D., the eight of hearts is H.H., the ten of spades is O.S. Court cards are handled separately.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Rank</th><th>Letter</th><th>♣ Clubs</th><th>♦ Diamonds</th><th>♥ Hearts</th><th>♠ Spades</th></tr></thead>
+            <tbody>
+              <tr><td>Ace</td><td>A</td><td>AC</td><td>AD</td><td>AH</td><td>AS</td></tr>
+              <tr><td>2</td><td>B</td><td>BC</td><td>BD</td><td>BH</td><td>BS</td></tr>
+              <tr><td>3</td><td>C</td><td>CC</td><td>CD</td><td>CH</td><td>CS</td></tr>
+              <tr><td>4</td><td>D</td><td>DC</td><td>DD</td><td>DH</td><td>DS</td></tr>
+              <tr><td>5</td><td>E</td><td>EC</td><td>ED</td><td>EH</td><td>ES</td></tr>
+              <tr><td>6</td><td>S</td><td>SC</td><td>SD</td><td>SH</td><td>SS</td></tr>
+              <tr><td>7</td><td>G</td><td>GC</td><td>GD</td><td>GH</td><td>GS</td></tr>
+              <tr><td>8</td><td>H</td><td>HC</td><td>HD</td><td>HH</td><td>HS</td></tr>
+              <tr><td>9</td><td>N</td><td>NC</td><td>ND</td><td>NH</td><td>NS</td></tr>
+              <tr><td>10</td><td>O</td><td>OC</td><td>OD</td><td>OH</td><td>OS</td></tr>
+              <tr><td>J · Q · K</td><td>—</td><td colspan="4">Court cards fall outside the digit code and are assigned separately — commonly a fixed cast of twelve chosen for how strongly they read.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Every cell is a set of initials waiting for a person: A.C. might be Al Capone, E.D. Eliza Doolittle, H.H. Hulk Hogan, O.S. Omar Sharif, N.D. Neil Diamond, D.C. David Copperfield. Because the rank letters are the same ones used for digits, a competitor who already owns a Dominic number system gets forty of the fifty-two cards almost free — the same A.S. that serves 16 serves the Ace of Spades.</p>
+
+        <div class="callout">
+          <p>What that system is capable of: on <strong>1 May 2002</strong> O'Brien memorised a random sequence of <strong>2,808 playing cards — 54 packs — having looked at each card only once</strong>, and recited them with eight errors, four of which he corrected immediately.</p>
+        </div>
+
+        <h4>The rest of the method</h4>
+        <ul>
+          <li><strong>The Hotel Dominic</strong> — the system combined with a memory palace, each four-digit compound image occupying one locus.</li>
+          <li><strong>The Rule of Five</strong> — review immediately (five to ten minutes), then after 24 hours, one week, one month, and three to six months.</li>
+          <li><strong>Upgrade to PAO</strong> — add an object per entry and the system carries six digits per locus and a million unique images instead of ten thousand.</li>
+        </ul>
+
+        <p>One long-running community question is whether the published books describe his full competition method or a simplified person–action version of something more elaborate. Nobody outside his own practice knows — a useful reminder that published systems are starting points.</p>
+      </div>
+    </div>
+
+    <!-- 14 -->
+    <div class="tech reveal" id="t14">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <circle class="pulse-dot" cx="14" cy="28" r="7" fill="rgba(79,227,224,.15)" stroke="#4fe3e0" stroke-width="1.2"/>
+            <path class="bob-soft" d="M26 20 L36 28 L26 36 Z" fill="rgba(255,93,162,.2)" stroke="#ff5da2" stroke-width="1.2"/>
+            <rect class="bob-soft-2" x="40" y="20" width="12" height="16" rx="2" fill="rgba(255,196,107,.15)" stroke="#ffc46b" stroke-width="1.2"/>
+          </svg>
+        </span>
+        <span class="tag">14 · Numbers</span>
+        <h3>The PAO system</h3>
+        <p class="who">Person–Action–Object · the standard intermediate system, and the subject of the sport's liveliest argument</p>
+      </div>
+      <div>
+        <p>Each number from 00 to 99 — or each of the 52 cards — is assigned a person, an action and an object: 300 elements in total for a two-digit set. Material is then chunked in sixes and read in pairs, taking the <strong>person of the first pair, the action of the second, the object of the third</strong>.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Number</th><th>Person</th><th>Action</th><th>Object</th></tr></thead>
+            <tbody>
+              <tr><td>10</td><td>Otis Redding</td><td>singing into</td><td>a microphone</td></tr>
+              <tr><td>11</td><td>a Titan</td><td>carrying on his shoulders</td><td>a globe</td></tr>
+              <tr><td>12</td><td>Tina Turner</td><td>wearing</td><td>chain mail</td></tr>
+              <tr><td>15</td><td>Albert Einstein</td><td>writing on</td><td>a blackboard</td></tr>
+              <tr><td>16</td><td>Arnold Schwarzenegger</td><td>lifting</td><td>weights</td></tr>
+              <tr><td>33</td><td>Charlie Chaplin</td><td>swinging</td><td>a cane</td></tr>
+              <tr><td>59</td><td>an alpine skier</td><td>schussing on</td><td>skis</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Worked encoding</h4>
+        <ul>
+          <li><span class="chip">151633</span> → 15-16-33 → <strong>Einstein lifting a cane</strong></li>
+          <li><span class="chip">163315</span> → 16-33-15 → <strong>Schwarzenegger swinging a blackboard</strong></li>
+          <li><span class="chip">331516</span> → 33-15-16 → <strong>Chaplin writing on some weights</strong></li>
+        </ul>
+        <p>The same three pairs in three orders give three unmistakably different scenes. That positional sensitivity is what preserves digit order at no storage cost.</p>
+
+        <h4>The arithmetic</h4>
+        <ul>
+          <li><strong>Capacity:</strong> 100 × 100 × 100 = <strong>one million</strong> unique six-digit images, against 10,000 for a person–action system.</li>
+          <li><strong>Density:</strong> six digits per locus with a two-digit set; nine with a three-digit set; three cards per locus, so 18 loci for a deck.</li>
+          <li><strong>Novelty is free:</strong> virtually every scene you build is one you have never built, which is precisely the property that makes an image stick.</li>
+          <li><strong>Error signature:</strong> because roles are positional, a scrambled recall usually surfaces as a role mismatch rather than a plausible wrong answer.</li>
+        </ul>
+
+        <h4>Two ways to source the objects</h4>
+        <div class="pair">
+          <div><h5>Person-derived</h5><p>Take the object from what the person does — Michael Jordan dribbles, so his object is a basketball; Einstein writes, so his object is a blackboard. Coherent triples retrieve faster when only one component surfaces.</p></div>
+          <div><h5>Phonetically matched</h5><p>Derive the object from the number's own sounds instead: 59 → L-P → alpine skis. Slower to build, but it prevents a vivid person from dragging their whole triple along and blurring the roles.</p></div>
+        </div>
+
+        <h4>A full suit, built out</h4>
+        <p>One legitimate spades set, to show what a finished column looks like. The other three suits follow the same pattern, giving 52 people, 52 actions and 52 objects.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Card</th><th>Person</th><th>Action</th><th>Object</th></tr></thead>
+            <tbody>
+              <tr><td>A♠</td><td>Muhammad Ali</td><td>punching</td><td>a speed bag</td></tr>
+              <tr><td>2♠</td><td>a beekeeper</td><td>smoking out</td><td>a hive</td></tr>
+              <tr><td>3♠</td><td>Cleopatra</td><td>bathing in</td><td>milk</td></tr>
+              <tr><td>4♠</td><td>a deep-sea diver</td><td>plunging into</td><td>an oxygen tank</td></tr>
+              <tr><td>5♠</td><td>Elvis</td><td>singing into</td><td>a microphone</td></tr>
+              <tr><td>6♠</td><td>a surgeon</td><td>slicing</td><td>a scalpel</td></tr>
+              <tr><td>7♠</td><td>a geologist</td><td>hammering</td><td>a boulder</td></tr>
+              <tr><td>8♠</td><td>Houdini</td><td>escaping from</td><td>chains</td></tr>
+              <tr><td>9♠</td><td>a nurse</td><td>bandaging</td><td>a syringe</td></tr>
+              <tr><td>10♠</td><td>an astronaut</td><td>floating above</td><td>a helmet</td></tr>
+              <tr><td>J♠</td><td>a juggler</td><td>tossing</td><td>skittles</td></tr>
+              <tr><td>Q♠</td><td>Queen Victoria</td><td>decreeing</td><td>a sceptre</td></tr>
+              <tr><td>K♠</td><td>King Kong</td><td>climbing</td><td>a skyscraper</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Reading a run: <span class="chip">A♠ 6♠ 10♠</span> → person of the Ace, action of the six, object of the ten → <strong>Ali slicing a helmet</strong>. Reverse the order to <span class="chip">10♠ 6♠ A♠</span> and you get <strong>an astronaut slicing a speed bag</strong> — same three cards, different picture, order preserved without any extra effort.</p>
+
+        <h4>Pitfalls</h4>
+        <ul>
+          <li><strong>Running out of distinguishable people</strong> is the single most common beginner complaint — a hundred faces that must never be confused is harder than it sounds.</li>
+          <li><strong>Actions and objects that blur:</strong> throwing versus tossing, a cane versus a stick.</li>
+          <li><strong>Binary misalignment:</strong> a two-digit PAO encodes 18 binary digits per locus, which straddles the 30-digit competition row awkwardly. Binary specialists usually choose a different tier for this reason alone.</li>
+        </ul>
+
+        <h4>Who uses it</h4>
+        <p>Joshua Foer, Nelson Dellis, Andi Bell, Ed Cooke, Jonas von Essen, Ron White and many others. Cooke's "Millennium PAO" was a very large three-digit set. Andrea Muzii has competed at world-champion level using PAO.</p>
+
+        <div class="callout">
+          <p><strong>The "Death of PAO" argument.</strong> Around 2015 the phrase circulated at competitions, on the following evidence: of the top ten speed-cards times at the time, almost all belonged to non-PAO competitors — Reinhard, Wang Feng, Pridmore, Mallow, Ola Kåre Risa, Milan Ondrašovič and Konrad — with only a handful of PAO users among them. The counter-arguments are equally real: PAO is flexible (use only the person for speed cards, the full triple for hour cards), several strong competitors still use it, and the genuine shift is toward <em>fewer images per deck</em> rather than away from PAO as such. The fair summary: for the fastest card work a 2-card or 3-digit system beats PAO at equal practice, but a 300-element system that is fully automatic beats a 2,704-element system that is not. Alex Mullen migrated from PAO to a Major-based 1,000-image number system plus a 1,352-image card system.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 15 -->
+    <div class="tech reveal" id="t15">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <text x="8" y="28" fill="#4fe3e0" font-family="ui-monospace,monospace" font-size="11">CVC</text>
+            <path class="dash-flow" d="M8 34 H48" stroke="#ff5da2" stroke-width="1.3"/>
+            <circle class="pulse-dot" cx="14" cy="42" r="3" fill="#ffc46b"/>
+            <circle class="pulse-dot-2" cx="28" cy="42" r="3" fill="#4fe3e0"/>
+            <circle class="pulse-dot-3" cx="42" cy="42" r="3" fill="#ff5da2"/>
+          </svg>
+        </span>
+        <span class="tag">15 · Numbers</span>
+        <h3>The Ben System</h3>
+        <p class="who">Ben Pridmore · one consonant–vowel–consonant table serving decimal, binary and cards</p>
+      </div>
+      <div>
+        <p>Pridmore — world champion in 2004, 2008 and 2009 — describes his system modestly as an extension of the basic Major System. Every image is a one-syllable <strong>consonant–vowel–consonant</strong> word, and he places three plain objects at each locus rather than a person-action-object scene, some of them people and some of them things, with interaction rules he admits he invented as he went along. The full build is 1,000 decimal images, 1,024 binary images and 2,704 card images.</p>
+
+        <div class="pair">
+          <div><h5>What one image holds</h5><p>Three decimal digits, or ten binary digits, or two playing cards. The decimal 974, the binary string 1001111100 and the pair 7♥4♦ deliberately resolve to the <em>same</em> picture.</p></div>
+          <div><h5>What one locus holds</h5><p>Three images: nine decimal digits, thirty binary digits — exactly one competition row — or six cards.</p></div>
+        </div>
+
+        <h4>Decimal — chunk in threes</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Digit</th><th>First consonant</th><th>Vowel</th><th>Final consonant</th></tr></thead>
+            <tbody>
+              <tr><td>0</td><td>s</td><td>oo as in you</td><td>s</td></tr>
+              <tr><td>1</td><td>t</td><td>a as in cat</td><td>t</td></tr>
+              <tr><td>2</td><td>n</td><td>e as in pet</td><td>n</td></tr>
+              <tr><td>3</td><td>m</td><td>i as in kitten</td><td>m</td></tr>
+              <tr><td>4</td><td>r</td><td>o as in tom</td><td>r</td></tr>
+              <tr><td>5</td><td>l</td><td>u as in puss</td><td>l</td></tr>
+              <tr><td>6</td><td>g / j</td><td>A as in hay</td><td>g</td></tr>
+              <tr><td>7</td><td>k</td><td>E as in bee</td><td>k</td></tr>
+              <tr><td>8</td><td>f / th</td><td>I as in high</td><td>f / th</td></tr>
+              <tr><td>9</td><td>b</td><td>O as in low</td><td>b</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><span class="chip">974191714</span> → 974 · 191 · 714 → b-E-r = <strong>beer</strong> · t-O-t = <strong>totem pole</strong> · k-a-r = <strong>carrot</strong>. Nine digits, three objects, one locus.</p>
+
+        <h4>Binary — chunk in tens, subdivide 4-3-3</h4>
+        <p>The first four bits choose the opening consonant, which means sixteen options rather than ten, so the inventory is enlarged with clusters that never appear in the decimal table:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Bits</th><th>0000</th><th>0001</th><th>0010</th><th>0011</th><th>0100</th><th>0101</th><th>0110</th><th>0111</th></tr></thead>
+            <tbody>
+              <tr><td>Consonant</td><td>s</td><td>t</td><td>n</td><td>m</td><td>r</td><td>l</td><td>g/j</td><td>k</td></tr>
+            </tbody>
+            <thead><tr><th>Bits</th><th>1000</th><th>1001</th><th>1010</th><th>1011</th><th>1100</th><th>1101</th><th>1110</th><th>1111</th></tr></thead>
+            <tbody>
+              <tr><td>Consonant</td><td>f</td><td>b</td><td>p</td><td>d</td><td>h</td><td>sk/sn/sm</td><td>st/sp</td><td>sh/sl/sw</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The middle three bits give the vowel and the final three the closing consonant, both on the decimal table above. So <span class="chip">1001 111 100</span> → b + E + r = <strong>beer</strong> — the same image as decimal 974, by design. Thirty binary digits per locus is not a coincidence: it matches the printed row length.</p>
+
+        <h4>Cards — chunk in pairs</h4>
+        <p>The opening consonant comes from the two suits <em>in order</em>, the vowel from the first card's rank, the closing consonant from the second card's rank.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Suit pair</th><th>Consonant</th><th>Suit pair</th><th>Consonant</th></tr></thead>
+            <tbody>
+              <tr><td>♣♣</td><td>k</td><td>♥♣</td><td>f / th</td></tr>
+              <tr><td>♣♦</td><td>t</td><td>♥♦</td><td>b</td></tr>
+              <tr><td>♣♥</td><td>n</td><td>♥♥</td><td>h</td></tr>
+              <tr><td>♣♠</td><td>m</td><td>♥♠</td><td>p</td></tr>
+              <tr><td>♦♣</td><td>r</td><td>♠♣</td><td>sk / sn / sm</td></tr>
+              <tr><td>♦♦</td><td>d</td><td>♠♦</td><td>st / sp</td></tr>
+              <tr><td>♦♥</td><td>l</td><td>♠♥</td><td>sh / sl / sw</td></tr>
+              <tr><td>♦♠</td><td>g / j</td><td>♠♠</td><td>s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Rank</th><th>A</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>J</th><th>Q</th><th>K</th></tr></thead>
+            <tbody>
+              <tr><td>Vowel (1st card)</td><td>a</td><td>e</td><td>i</td><td>o</td><td>u</td><td>A</td><td>E</td><td>I</td><td>O</td><td>oo</td><td>ow</td><td>or</td><td>ar</td></tr>
+              <tr><td>Consonant (2nd card)</td><td>t</td><td>n</td><td>m</td><td>r</td><td>l</td><td>g</td><td>k</td><td>f/th</td><td>b</td><td>s</td><td>j/sh/ch</td><td>p</td><td>d</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><span class="chip">7♥ 4♦</span> → hearts-then-diamonds = b · rank 7 = E · rank 4 = r → <strong>beer</strong>, once again the same image. Because both suit order and rank order matter, all 2,704 ordered pairs are distinguished. Pridmore works from the bottom of the deck upward.</p>
+
+        <h4>Full walkthrough — 27 decimal digits, three loci</h4>
+        <p><span class="chip">974 191 714 · 526 302 057 · 415 687 920</span></p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Triple</th><th>Sounds</th><th>Word</th><th>Image</th><th>Locus</th></tr></thead>
+            <tbody>
+              <tr><td>974</td><td>b · E · r</td><td>bEr</td><td>a beer</td><td rowspan="3">1 · front door</td></tr>
+              <tr><td>191</td><td>t · O · t</td><td>tOt</td><td>a totem pole</td></tr>
+              <tr><td>714</td><td>k · a · r</td><td>kar</td><td>a carrot</td></tr>
+              <tr><td>526</td><td>l · e · g</td><td>leg</td><td>a leg</td><td rowspan="3">2 · hall mirror</td></tr>
+              <tr><td>302</td><td>m · i · n</td><td>min</td><td>a minnow</td></tr>
+              <tr><td>057</td><td>s · A · k</td><td>sAk</td><td>a bottle of sake</td></tr>
+              <tr><td>415</td><td>r · a · l</td><td>ral</td><td>a rally car</td><td rowspan="3">3 · kettle</td></tr>
+              <tr><td>687</td><td>g · I · k</td><td>gIk</td><td>a geek</td></tr>
+              <tr><td>920</td><td>b · e · s</td><td>bes</td><td>a bass</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Three objects per locus, arranged left to right and interacting: the beer is poured over the totem pole, which is wearing a carrot. Nine digits per stop, so a thousand-digit attempt needs 112 loci rather than the 167 a two-digit system would demand.</p>
+
+        <h4>Full walkthrough — one binary row of 30</h4>
+        <p><span class="chip">1001111100 0101010001 0111110010</span></p>
+        <ul>
+          <li><strong>1001 111 100</strong> → b + E (from 111) + r (from 100) → <strong>beer</strong></li>
+          <li><strong>0101 010 001</strong> → l + e (from 010) + t (from 001) → <strong>a letter</strong></li>
+          <li><strong>0111 110 010</strong> → k + A (from 110) + n (from 010) → <strong>a cane</strong></li>
+        </ul>
+        <p>Thirty binary digits, three images, one locus, one printed row — the alignment that makes the system worth its cost in that discipline.</p>
+
+        <h4>Full walkthrough — six cards</h4>
+        <p><span class="chip">7♥ 4♦ · A♠ 2♠ · Q♣ 5♦</span></p>
+        <ul>
+          <li><strong>7♥ 4♦</strong> → ♥♦ = b · rank 7 = E · rank 4 = r → <strong>beer</strong></li>
+          <li><strong>A♠ 2♠</strong> → ♠♠ = s · Ace = a · rank 2 = n → <strong>san</strong>, a sandal</li>
+          <li><strong>Q♣ 5♦</strong> → ♣♦ = t · Queen = or · rank 5 = l → <strong>torl</strong>, a turtle</li>
+        </ul>
+        <p>Six cards on one locus — a beer poured into a sandal, being drunk by a turtle — which puts a full deck on nine stops.</p>
+
+        <h4>What it produced</h4>
+        <p>4,140 binary digits in 30 minutes; 1,456 cards — 28 decks — in one hour; 50,000 digits of pi; and the speed-cards world record at 24.97 seconds, which stood until 2010. Reported training was around nine hours a week on decks alone. This is a multi-year commitment, not a project.</p>
+      </div>
+    </div>
+
+    <!-- 16 -->
+    <div class="tech reveal" id="t16">
+      <div class="tech-label">
+        <span class="tag">16 · Numbers</span>
+        <h3>The Shadow System and the Trochee System</h3>
+        <p class="who">Lance Tschirhart · the two-card system used by Alex Mullen</p>
+      </div>
+      <div>
+        <p>A two-card system built on the <em>Major</em> code rather than Ben's CVC, designed explicitly to be as easy as possible to fill out. Each card pair produces a word whose consonants encode a three-digit number, so the card table and the number table share almost all their images.</p>
+
+        <h4>Why 1,352 images and not 2,704</h4>
+        <p>This is the mechanism worth understanding. Every image covers <strong>two</strong> card pairs — one red-first and one black-first — a folding trick borrowed from Johannes Mallow's two-block method. The second of the pair takes a <strong>shadow image</strong>: semantically related to the first, sharing its vowel, but pronounced differently and deliberately <em>not</em> resembling it as a word, which removes the temptation to subvocalise.</p>
+        <ul>
+          <li>4♠A♥ = 141 = <strong>Dart</strong> → its shadow, 4♥A♠, is <strong>Dartboard</strong></li>
+          <li>J♠Q♥ = <strong>Fred</strong> Flintstone → its shadow, J♥Q♠, is <strong>Wilma</strong></li>
+        </ul>
+        <p>2,704 ordered pairs therefore collapse to 1,352 entries, and in two-block use the number of images per locus varies — a new locus begins whenever a black-first pair appears.</p>
+
+        <h4>The suit-pair consonants</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Suit pair</th><th>Major consonant</th><th>Suit pair</th><th>Major consonant</th></tr></thead>
+            <tbody>
+              <tr><td>♠♠ / ♥♥</td><td>S / Z</td><td>♣♥ / ♥♣</td><td>L</td></tr>
+              <tr><td>♠♥ / ♥♠</td><td>T / D</td><td>♠♦ / ♦♠</td><td>M</td></tr>
+              <tr><td>♣♣ / ♦♦</td><td>K / G</td><td>♠♣ / ♥♦</td><td>J / SH / CH</td></tr>
+              <tr><td>♣♦ / ♦♣</td><td>P</td><td>♣♠ / ♦♥</td><td>N</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Face cards take precedence rules: Queens are always R; Jacks are F or TH in first position and T or D in second; Kings are H in first position and silent in second. Because there are ten Major consonant groups but only eight suit pairs, the system reaches 992 of the 1,000 three-digit numbers — the eight combinations of 4 and 8 are missing, and double-King pairs get custom images such as King Kong to fill the gap. Binary uses a matching 4-3-3 method at nine digits per image, ten once the shadows are in play.</p>
+
+        <h4>Who uses it</h4>
+        <p>Tschirhart himself and <strong>Alex Mullen</strong>, whose 1,000 number images share 992 entries with his 1,352 card images — one table, two disciplines. Katie Kermode uses a close relative: a 1,352-image hybrid of Mallow's block system, Ben's CVC images and Shadow's phonetics.</p>
+
+        <h4>The Trochee System, 2024</h4>
+        <p>Tschirhart's successor, posted under the title "Eclipsing the Shadow System, or, Iambs Get All the Glory." Still 1,352 images and still two-block, but the reading order and phonetics are re-optimised so that every card-pair word comes out <strong>monosyllabic or trochaic</strong> — stressed then unstressed, the metre of "Tyger Tyger".</p>
+        <ul>
+          <li><strong>Reading rule:</strong> ranks are always read adjacently; if there is a face card it is read last, otherwise the suit pair is read last. This reverses Shadow's suit-first order so that two number cards decode by exactly the same cognitive process as your number images.</li>
+          <li><strong>Face cards carry vowels and final consonants</strong> rather than opening consonants: Jack = vowel "A" or consonant R, Queen = "O" or L, King = "E" or silent. L and R are therefore deliberately reserved and assigned to no suit pair.</li>
+          <li><strong>Suit pairs</strong> use the eight consonants S, T, SH, K, F, P, N, M.</li>
+          <li><strong>Identical ranks collapse to a monosyllable:</strong> 10♠10♥ → S-D → <strong>seed</strong>. Two face cards give suit-vowel-consonant: J♠Q♠ → S-ay-L → <strong>sail</strong>.</li>
+          <li><strong>The face-card families come out as rhyme sets</strong> — the King-Queen set gives keel, kneel, meal, peel, teal, seal, feel; the Jack-Queen set gives kale, nail, mail, pail, tail, sail. 72 face-face pairs become single-reading monosyllables and three trochaic sets of face-digit pairs total 240 images.</li>
+        </ul>
+
+        <div class="callout">
+          <p><strong>Caveats worth stating.</strong> The Trochee System's speed and naturalness advantages are the creator's design arguments in a forum thread, not benchmarked timings — and Tschirhart had to publicly correct his own first-draft reading rules partway through it. Separately, "shadow system" is also used loosely for the unrelated practice of keeping a second image set to handle repeated numbers within one journey. Both ideas are real; they are not the same thing.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 17 -->
+    <div class="tech reveal" id="t17">
+      <div class="tech-label">
+        <span class="tag">17 · Numbers</span>
+        <h3>Association systems, mnemotechnic words and the large tiers</h3>
+        <p class="who">The rule-free route, the fact-encoding route, and the outer limits</p>
+      </div>
+      <div>
+        <h4>The Mnemonic Association System</h4>
+        <p>No phonetic or letter rule at all — each number takes whatever it already reminds you of. Three-time world champion <strong>Andi Bell</strong> documented a complete 00–99 association system in his now out-of-print Memory Pack. Typical entries:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Number</th><th>Image</th><th>Number</th><th>Image</th></tr></thead>
+            <tbody>
+              <tr><td>02</td><td>bicycle — two wheels</td><td>52</td><td>a deck of cards — 52 cards</td></tr>
+              <tr><td>07</td><td>rainbow — seven colours</td><td>57</td><td>Sputnik — launched 1957</td></tr>
+              <tr><td>09</td><td>cat — nine lives</td><td>64</td><td>chessboard — 64 squares</td></tr>
+              <tr><td>10</td><td>Pelé — wearing 10</td><td>65</td><td>a T-rex — 65 million years ago</td></tr>
+              <tr><td>21</td><td>a cannon — 21-gun salute</td><td>88</td><td>a piano — 88 keys</td></tr>
+              <tr><td>23</td><td>a palm tree — the tropics sit at 23°</td><td>92</td><td>Columbus — 1492</td></tr>
+              <tr><td>24</td><td>a bell — it strikes 24 times a day</td><td>99</td><td>Einstein — einsteinium is element 99</td></tr>
+              <tr><td>26</td><td>a running shoe — the 26-mile marathon</td><td>33</td><td>a vinyl record — 33 rpm</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pair">
+          <div><h5>Why it works</h5><p>The link is semantic and personal rather than arbitrary, so images are often stickier than derived ones and the table builds faster.</p></div>
+          <div><h5>Why it stalls</h5><p>There is no fallback rule. When a number suggests nothing you are stuck inventing, and gaps in the middle of a 00–99 table are exactly where recall fails under time.</p></div>
+        </div>
+        <p>Most practitioners end up hybrid — association where it comes naturally, phonetics for the remainder. That is precisely how the Dominic System's two-pass build works.</p>
+
+        <h4>Mnemotechnic words</h4>
+        <p>From Fauvel-Gouraud's <em>Phreno-Mnemotechny</em> (1845): a mnemotechnic word is a date encoded in the Major System, joined to its event by a <em>connecting phrase</em>, the whole assembly being a <em>formula</em>. His own examples:</p>
+        <ul>
+          <li><strong>Death of Abraham, 1821 BCE</strong> — the connecting phrase ends on the word <em>divinity</em>.</li>
+          <li><strong>Destruction of Troy, 1184 BCE</strong> — the phrase ends on <em>hot wood fire</em>.</li>
+          <li>The modern equivalent: Rome founded in 753 BCE → K-L-M → <em>column</em> → "Rome was founded on columns."</li>
+        </ul>
+        <p>Because the binding is meaningful rather than arbitrary, these survive without a palace, which is why the technique dominates exam revision and historical dates rather than competition.</p>
+
+        <h4>The large tiers</h4>
+        <ul>
+          <li><strong>Three-digit (000–999)</strong> — 1,000 images, three digits per retrieval, nine per locus. Standard among elite competitors and the sensible ceiling for a serious amateur.</li>
+          <li><strong>Four-digit (0000–9999)</strong> — 10,000 images, four digits per retrieval, twelve per locus. A handful of people have built one. The maintenance burden is severe because unused corners of the table decay.</li>
+          <li><strong>The TIM System</strong> (Translated Index Method) — a recent forum system combining a true two-card table, a full three-digit table and nine-digit binary on Major phonetics, with a simplified and consistent reading structure, a 2,704-word list and ready-made spaced-repetition templates.</li>
+          <li><strong>Hexadecimal Major System</strong> — the code extended to base 16, built by and for programmers.</li>
+          <li><strong>Others documented:</strong> the Zina Major (a vowel–consonant–vowel system built on Igbo phonology), plus Wardrobe and Katakana systems and various PAO alternatives such as character–action–object and verb–adjective–noun peg lists. If your first language is not English, look for one of these before forcing an English consonant table onto it.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 18 -->
+    <div class="tech reveal" id="t18">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <text x="8" y="32" fill="#4fe3e0" font-family="ui-monospace,monospace" font-size="13" letter-spacing="1">01</text>
+            <rect class="bob-soft" x="36" y="14" width="10" height="10" rx="2" fill="rgba(255,93,162,.25)" stroke="#ff5da2" stroke-width="1.2"/>
+            <rect class="bob-soft-2" x="36" y="30" width="10" height="10" rx="2" fill="rgba(255,196,107,.2)" stroke="#ffc46b" stroke-width="1.2"/>
+          </svg>
+        </span>
+        <span class="tag">18 · Numbers</span>
+        <h3>Binary systems</h3>
+        <p class="who">Five documented methods · counter-intuitively the easiest discipline</p>
+      </div>
+      <div>
+        <p>Binary looks harder than decimal and is easier, because only two symbols exist and far more digits fit into one image. Every method below is a conversion layer that hands the result to a number system you already own.</p>
+
+        <h4>Quick methods</h4>
+        <p><strong>1 — The 8-letter method.</strong> Each group of three bits becomes one of eight letters, named for where the ones sit:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Bits</th><th>000</th><th>001</th><th>010</th><th>011</th><th>100</th><th>101</th><th>110</th><th>111</th></tr></thead>
+            <tbody>
+              <tr><td>Reading</td><td>None</td><td>Bottom</td><td>Middle</td><td>Lower</td><td>Top</td><td>Outer</td><td>Upper</td><td>All</td></tr>
+              <tr><td>Letter</td><td>N</td><td>B</td><td>M</td><td>L</td><td>T</td><td>O</td><td>U</td><td>A</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>110-101 gives U and O → <em>unicorn</em>, <em>opossum</em>. Three digits per letter.</p>
+
+        <p><strong>2 — Gary Lanier's shape method.</strong> Images drawn from what the bits look like on the page: 000 = the Three Stooges · 001 = glasses staring at a wall · 010 = a cannon with a wheel each side · 011 = a two-pin bowling split · 100 = putter, ball and cup · 101 = a football scoring a goal · 110 = a bull's horns goring a matador · 111 = three fence posts.</p>
+
+        <h4>Competition methods</h4>
+        <p><strong>3 — Decimal conversion.</strong> Each three bits becomes a decimal digit 0–7, then your existing system takes over. 100-101 reads as 45 and takes your 45 image; 010 is a 2, so the swan serves. Density scales with the system: one digit per image gives 3 bits, a two-digit system 6, a three-digit system 9.</p>
+
+        <p><strong>4 — The 3×3 grid.</strong> Arrange nine bits in a grid, read each row as a decimal digit, and treat the result as a three-digit number: rows of 000, 110 and 101 give 0-6-5, so the grid takes your image for 065. Only 512 images are required, and ten grids fit a 30-column competition row exactly. The costs are real: a single lost image destroys three rows and ninety points, and the layout uses only 24 of the 25 available rows.</p>
+
+        <p><strong>5 — The Ben 4-3-3 method.</strong> Ten bits per image, 1,024 images, thirty bits per locus — one full row. The most compressive and the most expensive.</p>
+
+        <h4>Density and build cost</h4>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Images per locus</th><th>Lanier</th><th>1-digit</th><th>2-digit</th><th>3-digit</th><th>3×3 grid</th><th>Ben</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>3</td><td>3</td><td>6</td><td>9</td><td>9</td><td>10</td></tr>
+              <tr><td>2</td><td>6</td><td>6</td><td>12</td><td>18</td><td>18</td><td>20</td></tr>
+              <tr><td>3</td><td>9</td><td>9</td><td>18</td><td>27</td><td>27</td><td>30</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Images required by chunk size: nine digits (3-3-3) needs 512 · ten digits (4-3-3) needs 1,024 · eleven digits (4-4-3) needs 2,048 · twelve digits (4-4-4) needs 4,096.</p>
+
+        <h4>The same row, five ways</h4>
+        <p>Take <span class="chip">110101 011010 100111 000110 101001</span> — thirty digits — and watch the image count fall as the system grows:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Method</th><th>Reads it as</th><th>Images</th><th>Loci at 3/locus</th></tr></thead>
+            <tbody>
+              <tr><td>8-letter</td><td>U-O-L-U-T-A-N-U-O-B</td><td>10</td><td>3⅓</td></tr>
+              <tr><td>Lanier shapes</td><td>ten shape pictures</td><td>10</td><td>3⅓</td></tr>
+              <tr><td>Decimal, 2-digit system</td><td>65 · 32 · 47 · 06 · 51</td><td>5</td><td>1⅔</td></tr>
+              <tr><td>Decimal, 3-digit system</td><td>653 · 247 · 065 · 1 (part)</td><td>3–4</td><td>1</td></tr>
+              <tr><td>Ben 4-3-3</td><td>three CVC words</td><td>3</td><td>1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The 3×3 grid method reads the same material vertically instead: bits 000, 110 and 101 stacked as three rows give the digits 0, 6 and 5, so the grid takes whatever image you already hold for 065 — which is why it needs only 512 images while still landing ten grids exactly on a 30-column row.</p>
+
+        <h4>Format and scoring</h4>
+        <ul>
+          <li>Binary is printed in <strong>rows of 30 digits</strong>, one point per digit.</li>
+          <li>A single error in a row cuts it to <strong>20 points</strong>; a second error zeroes the row. Matching your chunk size to the row length is therefore a scoring decision, not just a convenience.</li>
+          <li><strong>Scale:</strong> the 30-minute record is <strong>5,445 digits</strong>, set by Enkhshur Narmandakh of Mongolia at the 2017 World Memory Championships in Shenzhen. Her twin sister Munkhshur has a listed personal best of 6,270 from the same year; Pridmore's mark was around 4,140. Figures differ between Guinness, the WMSC and the IAM, and between paper and computer-based events, so treat any single number as one organisation's answer.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ================= PART III ================= -->
+    <div class="part reveal">
+      <div class="illust" aria-hidden="true">
+        <svg viewBox="0 0 140 140" fill="none">
+          <rect class="bob-soft" x="34" y="28" width="40" height="56" rx="6" transform="rotate(-8 54 56)" stroke="#4fe3e0" stroke-width="1.4" fill="rgba(79,227,224,.08)"/>
+          <rect class="bob-soft-2" x="66" y="34" width="40" height="56" rx="6" transform="rotate(10 86 62)" stroke="#ff5da2" stroke-width="1.4" fill="rgba(255,93,162,.1)"/>
+          <path d="M78 52c5 6 10 10 10 16a10 10 0 1 1-20 0c0-6 5-10 10-16z" fill="#ff5da2" opacity=".75"/>
+          <circle class="pulse-dot" cx="48" cy="108" r="3.5" fill="#ffc46b"/>
+          <circle class="pulse-dot-2" cx="70" cy="108" r="3.5" fill="#4fe3e0"/>
+          <circle class="pulse-dot-3" cx="92" cy="108" r="3.5" fill="#ff5da2"/>
+        </svg>
+      </div>
+      <div class="part-copy">
+        <span>Part III</span>
+        <h3>Discipline-specific methods</h3>
+        <p>The ten championship disciplines each need their own conversion layer on top of the palace. Formats differ between the WMSC and IAM and by competition level, so treat the timings below as the standard world-championship shape.</p>
+      </div>
+    </div>
+
+    <div class="tech reveal">
+      <div class="tech-label">
+        <span class="tag">The events</span>
+        <h3>What is actually contested</h3>
+        <p class="who">World championship format · Memory League format</p>
+      </div>
+      <div>
+        <h4>The ten world-championship disciplines</h4>
+        <ul>
+          <li><strong>One-hour numbers</strong> — as many random digits as possible, recalled in complete rows of 40.</li>
+          <li><strong>5-minute numbers</strong> — the sprint version; traditionally two trials.</li>
+          <li><strong>Spoken numbers</strong> — read aloud at one digit per second, no page, no second look.</li>
+          <li><strong>30-minute binary digits</strong>.</li>
+          <li><strong>One-hour cards</strong> — as many full decks as possible.</li>
+          <li><strong>15-minute random words</strong> — spelling is scored.</li>
+          <li><strong>15-minute names and faces</strong> — international names, matched to the right face.</li>
+          <li><strong>5-minute historic dates</strong> — fictional events paired with years, so nobody can pre-study.</li>
+          <li><strong>Abstract images</strong> (WMSC, 15 minutes, random black-and-white blobs) or <strong>random images</strong> (IAM, 5 minutes, concrete pictures).</li>
+          <li><strong>Speed cards</strong> — always the final discipline: one shuffled deck, as fast as possible.</li>
+        </ul>
+        <p>Competitors are grouped as kids, juniors, adults and seniors, with the same disciplines and timings across categories. National and international events use shortened versions of the same ten.</p>
+
+        <h4>Memory League</h4>
+        <p>The online, head-to-head format created by Nelson Dellis and Simon Orton as the Extreme Memory Tournament. Five disciplines — <strong>names, words, images, numbers, cards</strong> — each capped at 60 seconds, and the game is to memorise a fixed quantity as <em>fast</em> as possible rather than as much as possible in a fixed time. At level 10, numbers means 80 digits in 60 seconds; images means 30 pictures; a deck is 52 cards, and the best competitors are under 15 seconds. Some events add <strong>surprise disciplines</strong> — past examples include licence plates, shapes and chimpanzee faces — where no pre-built system can help and general technique fluency decides it.</p>
+        <p>Because the memorisation windows are so short, competitors often leave the last few items in short-term memory rather than encoding them properly. The tactic has a name in the community: the <em>grab</em>.</p>
+      </div>
+    </div>
+
+    <!-- 19 -->
+    <div class="tech reveal" id="t19">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <rect class="bob-soft" x="10" y="10" width="24" height="34" rx="4" transform="rotate(-8 22 27)" stroke="#4fe3e0" stroke-width="1.3" fill="rgba(79,227,224,.08)"/>
+            <rect class="bob-soft-2" x="22" y="12" width="24" height="34" rx="4" transform="rotate(6 34 29)" stroke="#ff5da2" stroke-width="1.3" fill="rgba(255,93,162,.1)"/>
+            <path d="M32 24c3 4 7 6 7 11a7 7 0 1 1-14 0c0-5 4-7 7-11z" fill="#ff5da2" opacity=".75"/>
+          </svg>
+        </span>
+        <span class="tag">19 · Discipline</span>
+        <h3>Card systems and speed cards</h3>
+        <p class="who">Three families of system, one protocol</p>
+      </div>
+      <div>
+        <p>Card memorisation is nearly always an extension of an existing number system. Three families:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>System</th><th>Images needed</th><th>Cards per locus</th><th>Used by</th></tr></thead>
+            <tbody>
+              <tr><td>1-card</td><td>52</td><td>1–3</td><td>beginners, most casual learners</td></tr>
+              <tr><td>PAO</td><td>52 people + 52 actions + 52 objects</td><td>3</td><td>the standard competitive default</td></tr>
+              <tr><td>2-card (Shadow)</td><td>1,352</td><td>2–6</td><td>Mullen, Tschirhart</td></tr>
+              <tr><td>2-card (Ben)</td><td>2,704</td><td>6 (three images)</td><td>Pridmore</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>The run</h4>
+        <ol>
+          <li><strong>Fix the grouping before you start</strong> — twos or threes — and never change mid-deck.</li>
+          <li><strong>One pass.</strong> At elite pace there is roughly a quarter-second per card; there is no second look.</li>
+          <li><strong>Keep a metronomic rhythm.</strong> Irregular pacing is what drops images. Some competitors literally train with a metronome or a scripted auto-advance.</li>
+          <li><strong>Mark the end</strong> distinctively so you never invent a fifty-third card.</li>
+          <li><strong>Recall by rebuilding</strong> the order in a second physical deck, walking the route stop by stop.</li>
+        </ol>
+
+        <h4>How it is timed and scored</h4>
+        <p>Speed cards uses a Speed Stacks timer with two pressure pads: the competitor lifts a hand to start and returns both hands to stop, which removes arbiter reaction time and any question of signalling. Checking stops at the first mistake — so if you suspect an error near one end of the deck, you can ask the arbiter to check from the opposite end and bank the cards before it. There is a five-minute limit to memorise and five minutes to recall.</p>
+
+        <div class="callout">
+          <p>The progression of the record tells the story of Part II and III: Pridmore at 24.97 s in 2009, Reinhard at 20.44 s in 2015, Mullen first under 20 s, Zou Lujian at 13.96 s in 2017, Shijir-Erdene Bat-Enkh at 12.74 s in 2018.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 20 -->
+    <div class="tech reveal" id="t20">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <circle cx="28" cy="20" r="10" stroke="#b18cff" stroke-width="1.3" fill="rgba(177,140,255,.1)"/>
+            <path d="M12 48c4-12 16-16 32 0" stroke="#4fe3e0" stroke-width="1.3" fill="none"/>
+            <circle class="pulse-dot" cx="40" cy="16" r="3" fill="#ffc46b"/>
+            <path class="bob-soft" d="M38 12 l6-6 M42 14 l6 2" stroke="#ff5da2" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="tag">20 · Discipline</span>
+        <h3>Names and faces</h3>
+        <p class="who">O'Brien's protocol · Dellis's practice rule · Kermode's dissent</p>
+      </div>
+      <div>
+        <h4>The standard method</h4>
+        <ol>
+          <li><strong>Find a feature you will notice next time.</strong> Something durable and genuinely distinctive, not glasses or today's haircut.</li>
+          <li><strong>Convert the name to an image by sound.</strong> Alan → an Allen wrench. Rob → a robot. Mike → a microphone. Sally → a salad. Meaning is irrelevant; phonetic reachability is everything.</li>
+          <li><strong>Attach the image to that feature</strong> and make it act there — the wrench tightening the jawline, not floating nearby.</li>
+          <li><strong>Recall by trigger.</strong> See the face, notice the feature, retrieve the image, decode the name.</li>
+        </ol>
+
+        <h4>O'Brien: give a face a place</h4>
+        <p>His addition is that names live in <em>locations</em>. When a name won't come, the mind's first move is to ask where you met the person — so supply that on purpose. If someone reminds you of a friend, picture them at that friend's house, then place the name image with them there. A face without a place is much harder to retrieve.</p>
+
+        <h4>Stress the stressed syllable</h4>
+        <p>A widely taught refinement: build the image from the <em>stressed</em> syllable only. Christopher → "wrist". Getting one salient fragment right usually lets the mind supply the rest of the name, and it narrows the search enough to make the image fast.</p>
+
+        <h4>Kermode's counterexample</h4>
+        <p>The world record holder in this discipline says she uses essentially no technique for names — she has watched football all her life, recognises the common endings and structures of names from across the world, and pays attention to every name she encounters. Her recall tactic is procedural rather than mnemonic: write the first letter of every name first, then go back and fill them in, so nothing evaporates while she works. It is a useful corrective — raw familiarity with the material is itself a technique.</p>
+
+        <h4>Scoring you should know about</h4>
+        <p>Points go separately for correctly spelled first names and surnames, partial credit counts, and repeated guesses on the recall sheet are penalised. Spelling is unforgiving, which is why Kermode recommends learning to pronounce names from many languages.</p>
+
+        <h4>Everyday practice</h4>
+        <p>Dellis's advice is to convert every new name you hear into a picture on the spot — not because you need that particular name, but because it trains the conversion reflex the discipline depends on.</p>
+      </div>
+    </div>
+
+    <!-- 21 -->
+    <div class="tech reveal" id="t21">
+      <div class="tech-label">
+        <span class="tag">21 · Discipline</span>
+        <h3>Random words and abstract images</h3>
+        <p class="who">Two conversion problems with different answers</p>
+      </div>
+      <div>
+        <h4>Words</h4>
+        <ul>
+          <li>Concrete words go straight in as images.</li>
+          <li>Abstract words convert by sound or association — "although" heard as an old cow, "justice" as scales.</li>
+          <li>Several words per locus, linked to each other so the sub-order holds while the route carries the global order.</li>
+          <li>Spelling is scored, so competitors keep fixed conventions for words their image cannot spell.</li>
+          <li>Kermode's first-letter recall tactic applies here too, and she holds records in this discipline as well.</li>
+        </ul>
+
+        <h4>Abstract images</h4>
+        <ul>
+          <li>The WMSC version uses randomly generated black-and-white blobs, presented in rows, with order scored within each row.</li>
+          <li>The technique is forced <strong>feature extraction</strong>: read the blob as something — a jellyfish, a torn flag — and commit permanently to that reading.</li>
+          <li>Speed beats fidelity. A second look often produces a different reading, which destroys the recall.</li>
+          <li>The IAM's random images event uses concrete pictures instead, and peg-list approaches work well there; the Memory League images game is widely recommended as the best beginner event.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 22 -->
+    <div class="tech reveal" id="t22">
+      <div class="tech-label">
+        <span class="tag">22 · Discipline</span>
+        <h3>Historic dates and spoken numbers</h3>
+        <p class="who">The two disciplines that punish a single slip hardest</p>
+      </div>
+      <div>
+        <h4>Historic dates</h4>
+        <p>Fictional events are paired with years and presented scrambled; you must reattach each year to its event. The method is to make an image for the event, an image for the year from your number system, and then bind the two into one scene. Because the leading digits are constrained, many competitors encode only the varying part. The record is 154 dates in five minutes.</p>
+
+        <h4>Spoken numbers</h4>
+        <p>Digits are read by a recording at one per second. Scoring stops at your first mistake — get 300 digits but slip at the 50th and you score 50. Consequences for method:</p>
+        <ul>
+          <li>The system must be pre-emptive; there is no time to derive anything.</li>
+          <li>Many competitors drop to smaller chunks here than they use elsewhere, because a missed digit resynchronises faster.</li>
+          <li>Never chase a lost digit — mark the locus as damaged, stay with the audio, reconstruct afterwards.</li>
+          <li>The current record is 660 digits, which is eleven minutes of unbroken one-per-second encoding.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 23 -->
+    <div class="tech reveal" id="t23">
+      <div class="tech-label">
+        <span class="tag">23 · Application</span>
+        <h3>Verbatim text, poetry and speeches</h3>
+        <p class="who">The original use of the art</p>
+      </div>
+      <div>
+        <p>Classical orators used loci precisely for this, and the habit is fossilised in the phrase "in the first place". Modern practice:</p>
+        <ul>
+          <li><strong>One locus per line or clause</strong>, with an image for its content.</li>
+          <li><strong>First-letter cueing</strong> for function words too frequent to image.</li>
+          <li><strong>Read aloud against the route</strong> so the rhythm of the text and the walk lock together.</li>
+          <li>Accept a much lower rate than numbers — a page of text costs many more loci than a page of digits.</li>
+        </ul>
+        <p>The <strong>Lanier Verbatim Memory System</strong> is the most elaborate documented approach to word-for-word memorisation. It assumes fluency in several other techniques and is not a starting point, but it is worth reading for its design even if you never use it.</p>
+      </div>
+    </div>
+
+    <!-- 24 -->
+    <div class="tech reveal" id="t24">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <rect x="8" y="20" width="16" height="22" rx="2" stroke="#4fe3e0" stroke-width="1.2" fill="rgba(79,227,224,.08)"/>
+            <rect x="28" y="12" width="20" height="30" rx="2" stroke="#ff5da2" stroke-width="1.2" fill="rgba(255,93,162,.08)"/>
+            <circle class="pulse-dot" cx="16" cy="30" r="2.5" fill="#ffc46b"/>
+            <circle class="pulse-dot-2" cx="38" cy="26" r="2.5" fill="#4fe3e0"/>
+            <path class="dash-flow" d="M16 42 C22 48, 34 48, 38 40" stroke="#b18cff" stroke-width="1.2" fill="none"/>
+          </svg>
+        </span>
+        <span class="tag">24 · Application</span>
+        <h3>Languages and the Memory Town</h3>
+        <p class="who">Dominic O'Brien's extension of the palace</p>
+      </div>
+      <div>
+        <p>The palace becomes an entire town, and <em>where</em> a word lives encodes grammatical information about it. Food nouns go in the supermarket, verbs in the stadium, adjectives in the shopping mall. Gendered languages get one supermarket per gender — so the location tells you the article without your having to store it separately.</p>
+        <p>This makes the Memory Town a form of group compression: category information is carried by position rather than by an extra image per word. The base technique for individual words is the sound-alike mnemonic image — <em>dormir</em> as a dorm room.</p>
+      </div>
+    </div>
+
+    <!-- 25 -->
+    <div class="tech reveal" id="t25">
+      <div class="tech-label">
+        <span class="tag">25 · Application</span>
+        <h3>Letters and letter pairs</h3>
+        <p class="who">Passwords, licence plates, formulas, chemistry</p>
+      </div>
+      <div>
+        <p>Random letters need their own images. Two documented approaches: single-letter images (the alphabet peg approach), and the <strong>Letter Pair Image System</strong>, which assigns an image to every two-letter combination — 676 images for the Latin alphabet, giving the same compression benefit that two-card systems give in cards.</p>
+        <p>This is the tool of choice for passwords, registration plates, chemical symbols and anything alphanumeric, and it composes cleanly with a number system for mixed strings.</p>
+      </div>
+    </div>
+
+    <!-- 26 -->
+    <div class="tech reveal" id="t26">
+      <div class="tech-label">
+        <span class="tech-icon" aria-hidden="true">
+          <svg viewBox="0 0 56 56" fill="none">
+            <ellipse cx="28" cy="30" rx="18" ry="14" stroke="#ffc46b" stroke-width="1.3" fill="rgba(255,196,107,.08)"/>
+            <circle class="pulse-dot" cx="18" cy="28" r="2.5" fill="#4fe3e0"/>
+            <circle class="pulse-dot-2" cx="28" cy="22" r="2.5" fill="#ff5da2"/>
+            <circle class="pulse-dot-3" cx="38" cy="30" r="2.5" fill="#b18cff"/>
+            <circle cx="24" cy="36" r="2" fill="#ffc46b"/>
+          </svg>
+        </span>
+        <span class="tag">26 · Application</span>
+        <h3>Memory boards and lukasas</h3>
+        <p class="who">The palace as a physical object</p>
+      </div>
+      <div>
+        <p>A memory board is a physical device — wood, beads, shells — where each element marks a location in a memory space you walk mentally, exactly as with a palace. The <em>lukasa</em> of the Luba people of Central Africa is the best-known example, and Lynne Kelly's <em>Memory Craft</em> is the standard modern treatment.</p>
+        <p>The theoretical interest is real: these are independent inventions of the same principle outside the Greco-Roman lineage, which is decent evidence that spatial encoding is a general property of human memory rather than a European trick.</p>
+      </div>
+    </div>
+
+    <!-- ================= PART IV ================= -->
+    <div class="part reveal">
+      <div class="illust" aria-hidden="true">
+        <svg viewBox="0 0 140 140" fill="none">
+          <circle cx="70" cy="70" r="48" stroke="rgba(255,196,107,.4)" stroke-width="1.3" fill="rgba(255,196,107,.05)"/>
+          <path class="dash-flow" d="M70 28 A42 42 0 1 1 69.9 28" stroke="#ffc46b" stroke-width="2" fill="none"/>
+          <path d="M70 42 V70 L92 82" stroke="#4fe3e0" stroke-width="2" stroke-linecap="round"/>
+          <circle class="pulse-dot" cx="70" cy="70" r="5" fill="#ff5da2"/>
+        </svg>
+      </div>
+      <div class="part-copy">
+        <span>Part IV</span>
+        <h3>Retention, training and evidence</h3>
+        <p>Every technique above can be learned in an afternoon. What follows is what separates people who know them from people who win with them.</p>
+      </div>
+    </div>
+
+    <!-- 27 -->
+    <div class="tech reveal" id="t27">
+      <div class="tech-label">
+        <span class="tag">27 · Retention</span>
+        <h3>Spaced repetition</h3>
+        <p class="who">O'Brien's Rule of Five and its descendants</p>
+      </div>
+      <div>
+        <p>Review at expanding intervals. O'Brien's version — roughly 5 minutes, 1 hour, 1 day, 1 week, 1 month — is the one most competitors first meet. A fuller schedule used for material you intend to keep: immediately after memorising, before sleep, one day later, before sleep again, one week, three weeks, two months, six months, two years.</p>
+        <p>The important asymmetry: <strong>competition material is disposable and should be allowed to decay</strong>, while study material needs the schedule. Confusing the two is how palaces get contaminated.</p>
+      </div>
+    </div>
+
+    <!-- 28 -->
+    <div class="tech reveal" id="t28">
+      <div class="tech-label">
+        <span class="tag">28 · Retention</span>
+        <h3>Active recall, the Feynman technique, and sleep</h3>
+        <p class="who">The study-side companions to the mnemonic systems</p>
+      </div>
+      <div>
+        <ul>
+          <li><strong>Active recall.</strong> Retrieving from memory beats re-reading. William James put it well over a century ago: when you almost know a passage, it pays better to wait and recover it from within than to look at the book again. Write questions as you take notes, then answer them cold.</li>
+          <li><strong>The Feynman technique.</strong> After a section, teach it to an imaginary student, or write it out as if teaching. Forcing the material into your own words exposes the parts you have not understood.</li>
+          <li><strong>Sleep.</strong> Studying shortly before sleeping improves retention relative to studying and then staying awake all day; at a 24-hour retest, memory is better when sleep came soon after learning.</li>
+        </ul>
+        <p>None of these is a mnemonic, and all three multiply the value of the mnemonics. Competitors treat them as part of the system, not as an alternative to it.</p>
+      </div>
+    </div>
+
+    <!-- 29 -->
+    <div class="tech reveal" id="t29">
+      <div class="tech-label">
+        <span class="tag">29 · Training</span>
+        <h3>What training actually looks like</h3>
+        <p class="who">Reported volumes from the top of the field</p>
+      </div>
+      <div>
+        <ul>
+          <li><strong>Ben Pridmore</strong> was reported as spending around nine hours a week memorising card decks.</li>
+          <li><strong>Wang Feng</strong> came out of Wuhan training camps described in the Chinese press as five to six hours a day in a rented classroom, reaching the two-minute card standard inside about a month.</li>
+          <li><strong>Alex Mullen</strong> has said a competitive standard is reachable on roughly an hour a day, and stresses that his natural memory is ordinary — the results come from constructing and reviewing systems diligently.</li>
+          <li><strong>Community reports</strong> include forum members reaching sub-30-second decks after around six months of consistent training.</li>
+        </ul>
+        <h4>The loop</h4>
+        <ol>
+          <li>Automate the alphabet first — flashcards, both directions, until recall is sub-second. Until then a palace will not help.</li>
+          <li>Train speed and accuracy in separate sessions; deliberately memorise faster than you can reliably recall, then let accuracy catch up.</li>
+          <li>Use a metronome or auto-advance so your pace is set externally rather than by your comfort level.</li>
+          <li>Log errors by type — lost locus, merged images, wrong order, conversion failure. The distribution tells you what to fix.</li>
+          <li>Build palaces away from the desk; that is training time too.</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- 30 -->
+    <div class="tech reveal" id="t30">
+      <div class="tech-label">
+        <span class="tag">30 · Training</span>
+        <h3>Palace hygiene and ghosting</h3>
+        <p class="who">The characteristic problem of anyone who trains seriously</p>
+      </div>
+      <div>
+        <p>Reusing palaces is unavoidable — no one can build a fresh palace for every discipline in every session. The cost is <strong>ghosting</strong>: images from a previous use resurfacing inside the current one, producing confident wrong answers.</p>
+        <h4>What competitors actually do</h4>
+        <ul>
+          <li><strong>Rotate a stock.</strong> Mullen cycles ten palaces when training speed cards.</li>
+          <li><strong>Rest before competition.</strong> He rests competition palaces at least a week beforehand and lets old images fade on their own, which he finds sufficient.</li>
+          <li><strong>Spring-clean deliberately.</strong> The practice Foer describes in <em>Moonwalking with Einstein</em> is to walk each route a week before a contest and mentally empty it — imagining each image exploding or melting.</li>
+          <li><strong>Never run two disciplines through one palace</strong> in the same competition.</li>
+          <li><strong>Keep a ledger</strong> of which palace held what, and when.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ================= PART V ================= -->
+    <div class="part reveal">
+      <div class="illust" aria-hidden="true">
+        <svg viewBox="0 0 140 140" fill="none">
+          <ellipse cx="70" cy="72" rx="44" ry="36" stroke="#4fe3e0" stroke-width="1.4" fill="rgba(79,227,224,.06)"/>
+          <path d="M42 60c8-14 28-18 40-6 8 8 6 22-2 28-10 8-28 6-34-4" stroke="#b18cff" stroke-width="1.3" fill="rgba(177,140,255,.1)"/>
+          <path class="bob-soft" d="M58 58h10M78 70h14M62 88h16" stroke="#ffc46b" stroke-width="1.5" stroke-linecap="round"/>
+          <circle class="pulse-dot" cx="52" cy="52" r="3" fill="#ff5da2"/>
+          <circle class="pulse-dot-2" cx="96" cy="64" r="3" fill="#4fe3e0"/>
+        </svg>
+      </div>
+      <div class="part-copy">
+        <span>Part V</span>
+        <h3>What the research says</h3>
+        <p>Three findings that between them settle the "is this innate?" question.</p>
+      </div>
+    </div>
+
+    <div class="tech reveal">
+      <div class="tech-label">
+        <span class="tag">Evidence</span>
+        <h3>The science of the memory athlete</h3>
+        <p class="who">Maguire 2003 · Mallow 2015 · Dresler 2017</p>
+      </div>
+      <div>
+        <h4>Maguire et al., <em>Nature Neuroscience</em>, 2003</h4>
+        <p>Ten superior memorizers, several of them World Memory Championship competitors, were compared with matched controls using neuropsychological testing plus structural and functional imaging. Superior memory was <strong>not</strong> explained by higher intellectual ability or by structurally different brains. What distinguished them was strategy: they engaged regions critical for spatial memory and navigation, including the hippocampus, and nine of the ten reported using the method of loci.</p>
+
+        <h4>Mallow et al., <em>Frontiers in Systems Neuroscience</em>, 2015</h4>
+        <p>A study led by a world champion, comparing the regions superior memorizers activate while <em>encoding</em> digits via the method of loci against those they use during <em>recall</em> — evidence that the two phases are neurally distinct, which is why competitors train them as separate skills.</p>
+
+        <h4>Dresler et al., <em>Neuron</em>, 2017</h4>
+        <p>The decisive training study. 23 of the world's leading memory athletes were scanned at rest and during encoding, then novices were put through six weeks of mnemonic training. The connectivity changes induced in the novices correlated with the very pattern that distinguishes athletes from controls, and the degree of similarity predicted memory improvement up to four months later. The conclusion was that mnemonic training reorganises distributed network connectivity rather than growing any one region.</p>
+
+        <div class="callout">
+          <p>Read together: no structural advantage, no IQ advantage, a strategy that is fully teachable, and measurable convergence toward expert brain organisation after six weeks. Plus the sport's own natural experiment — Ed Cooke coaching Joshua Foer from novice to US champion in a year.</p>
+        </div>
+
+        <h4>The honest limits</h4>
+        <p>Benefits are largely task-specific rather than general cognitive enhancement; the method struggles with genuinely abstract material that resists imaging; and large-scale work with older adults finds it effective but attentionally demanding, with real compliance problems. It is a powerful encoding tool, not a nootropic.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WORKED EXAMPLE ============ -->
+<section id="example">
+  <div class="wrap">
+    <p class="eyebrow reveal">Worked examples</p>
+    <h2 class="reveal">Twelve digits, six loci</h2>
+    <p class="reveal">Target: <span class="chip">3 1 4 1 5 9 2 6 5 3 5 8</span>. Palace: front door to kettle. Encoding: Major System, two digits per image, two images interacting per locus.</p>
+
+    <div class="walk-stage reveal" aria-hidden="true">
+      <svg viewBox="0 0 460 220" fill="none">
+        <defs>
+          <linearGradient id="walkGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#4fe3e0"/><stop offset="50%" stop-color="#b18cff"/><stop offset="100%" stop-color="#ff5da2"/>
+          </linearGradient>
+        </defs>
+        <!-- rooms -->
+        <rect x="20" y="40" width="120" height="140" rx="10" stroke="rgba(232,227,255,.2)" fill="rgba(255,255,255,.03)"/>
+        <rect x="160" y="40" width="140" height="140" rx="10" stroke="rgba(232,227,255,.2)" fill="rgba(255,255,255,.03)"/>
+        <rect x="320" y="40" width="120" height="140" rx="10" stroke="rgba(232,227,255,.2)" fill="rgba(255,255,255,.03)"/>
+        <text x="40" y="68" fill="#a79ecb" font-family="ui-monospace,monospace" font-size="10" letter-spacing="2">DOOR</text>
+        <text x="188" y="68" fill="#a79ecb" font-family="ui-monospace,monospace" font-size="10" letter-spacing="2">HALL</text>
+        <text x="348" y="68" fill="#a79ecb" font-family="ui-monospace,monospace" font-size="10" letter-spacing="2">KETTLE</text>
+        <!-- route -->
+        <path class="dash-flow" d="M50 160 C 90 90, 150 90, 200 130 S 300 170, 380 90" stroke="url(#walkGrad)" stroke-width="2.2" fill="none"/>
+        <!-- loci -->
+        <circle class="pulse-dot" cx="50" cy="160" r="6" fill="#4fe3e0"/>
+        <circle class="pulse-dot-2" cx="120" cy="110" r="5" fill="#ffc46b"/>
+        <circle class="pulse-dot-3" cx="200" cy="130" r="6" fill="#ff5da2"/>
+        <circle class="pulse-dot" cx="280" cy="150" r="5" fill="#4fe3e0"/>
+        <circle class="pulse-dot-2" cx="340" cy="120" r="5" fill="#ffc46b"/>
+        <circle class="pulse-dot-3" cx="380" cy="90" r="6" fill="#ff5da2"/>
+        <!-- walker -->
+        <circle r="7" fill="#ece8ff">
+          <animateMotion dur="8s" repeatCount="indefinite" path="M50 160 C 90 90, 150 90, 200 130 S 300 170, 380 90"/>
+        </circle>
+        <circle r="3" fill="#150c33">
+          <animateMotion dur="8s" repeatCount="indefinite" path="M50 160 C 90 90, 150 90, 200 130 S 300 170, 380 90"/>
+        </circle>
+      </svg>
+    </div>
+
+    <ol class="journey reveal">
+      <li><b>Front door — 31 / 41</b><span>M‑T → a <em>mat</em>; R‑T → a <em>rat</em>. A giant doormat rolls itself up and swallows a rat on the doorstep.</span></li>
+      <li><b>Coat hooks — 59 / 26</b><span>L‑P → a <em>lip</em>; N‑CH → a <em>notch</em>. Enormous lips hang from the hook, chewing a notch out of the wood.</span></li>
+      <li><b>Hall mirror — 53 / 58</b><span>L‑M → a <em>lime</em>; L‑F → a <em>leaf</em>. A lime bursts through the mirror wearing a leaf as a hat.</span></li>
+      <li><b>Kitchen doorway</b><span>Left deliberately empty. An unused locus marks the end of the string, so you never invent a thirteenth digit.</span></li>
+      <li><b>The kettle</b><span>Walk the route backwards once. Mat-rat, lips-notch, lime-leaf. Backwards recall tests that the route, not the story, is holding the order.</span></li>
+      <li><b>Five minutes later</b><span>Recall cold. Then an hour, then a day — the Rule of Five. That is the difference between a party trick and retention.</span></li>
+    </ol>
+
+    <h2 class="reveal" style="margin-top:72px">The same nine cards, three ways</h2>
+    <p class="reveal">Target: <span class="chip">A♠ 7♥ K♦ 3♣ Q♠ 5♥ J♦ 2♣ 9♠</span>. Watch the loci count fall as the alphabet grows.</p>
+    <ol class="journey reveal">
+      <li><b>1-card system — 9 loci</b><span>One image per card, one or more per stop. Simple, slow, and where everybody starts.</span></li>
+      <li><b>PAO — 3 loci</b><span>Person of A♠ (Ali), action of 7♥ (slicing), object of K♦ (a microphone): <em>Ali slices a microphone</em> at the kettle. Repeat for 3♣ Q♠ 5♥ and J♦ 2♣ 9♠. Three retrievals per scene, but three cards per stop.</span></li>
+      <li><b>Shadow, 1,352 images — 2 loci</b><span>Pairs: A♠7♥, K♦3♣, Q♠5♥, J♦2♣, with 9♠ left over. One retrieval per image, two or three images per stop.</span></li>
+      <li><b>Ben System — 2 loci</b><span>Same pairing, but the image comes from a consonant–vowel–consonant built out of the suit pair and the two ranks — and the identical image would serve for a three-digit number or ten binary digits.</span></li>
+      <li><b>Recall</b><span>Whichever system, the walk is the same: stop by stop, in order, naming roles in the fixed sequence they were assigned.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ SOURCES ============ -->
+<section id="sources">
+  <div class="wrap">
+    <p class="eyebrow reveal">Provenance</p>
+    <h2 class="reveal">Sources</h2>
+    <p class="reveal">Everything on this page was compiled from the following, and paraphrased rather than reproduced. Where competitors are quoted on their own methods, the citation is to the interview in which they said it.</p>
+    <div class="src-grid reveal">
+      <div>
+        <h5>Technique references</h5>
+        <ul>
+          <li><a href="https://artofmemory.com/wiki/Main_Page/">Art of Memory — Memory Techniques Wiki</a></li>
+          <li><a href="https://artofmemory.com/blog/list-of-memory-techniques/">Art of Memory — 36 memory techniques for studying</a></li>
+          <li><a href="https://artofmemory.com/wiki/Ben_System/">Art of Memory — Ben System (full tables)</a></li>
+          <li><a href="https://artofmemory.com/blog/shadow-system/">Art of Memory — the 2-card Shadow System</a></li>
+          <li><a href="https://artofmemory.com/blog/pao-system/">Art of Memory — PAO System</a></li>
+          <li><a href="https://artofmemory.com/blog/major-system/">Art of Memory — Major System</a></li>
+          <li><a href="https://artofmemory.com/wiki/Memorizing_Names_and_Faces/">Art of Memory — memorizing names and faces</a></li>
+          <li><a href="https://artofmemory.com/blog/memory-competition-training-techniques/">Art of Memory — competition training techniques</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Mnemonic_major_system">Wikipedia — mnemonic major system</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Dominic_system">Wikipedia — Dominic system</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Method_of_loci">Wikipedia — method of loci</a></li>
+          <li><a href="https://artofmemory.com/blog/history-of-the-major-system/">Art of Memory — history of the Major System</a></li>
+          <li><a href="https://artofmemory.com/wiki/The_Shaper_System/">Art of Memory — the Shaper System</a></li>
+          <li><a href="https://artofmemory.com/wiki/Binary_Number_Memorization_Systems/">Art of Memory — binary memorization systems</a></li>
+          <li><a href="https://artofmemory.com/wiki/Mnemonic_Association_System_for_Numbers/">Art of Memory — association system for numbers</a></li>
+          <li><a href="https://artofmemory.com/wiki/Mnemotechnic_Words/">Art of Memory — mnemotechnic words</a></li>
+          <li><a href="https://forum.artofmemory.com/t/eclipsing-the-shadow-system-or-iambs-get-all-the-glory/92173">Art of Memory forum — the Trochee System</a></li>
+          <li><a href="https://forum.artofmemory.com/t/a-2-digit-consonant-vowel-number-system-cv-system/52492">Art of Memory forum — the 2-digit CV system</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Katapayadi_system">Wikipedia — Kaṭapayādi system</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Competition, records and titles</h5>
+        <ul>
+          <li><a href="https://en.wikipedia.org/wiki/World_Memory_Championships">Wikipedia — World Memory Championships</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Memory_sport">Wikipedia — memory sport</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Grand_Master_of_Memory">Wikipedia — Grand Master of Memory</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Extreme_Memory_Tournament">Wikipedia — Extreme Memory Tournament / Memory League</a></li>
+          <li><a href="https://www.worldmemorychampionships.com/the-speed-cards-discipline/">WMSC — the speed cards discipline</a></li>
+          <li><a href="http://www.world-memory-statistics.com/grandmasters.php">World Memory Statistics — grandmaster norms</a></li>
+          <li><a href="https://artofmemory.com/wiki/Card_Memorization_Events/">Art of Memory — card memorization events</a></li>
+          <li><a href="https://artofmemory.com/wiki/International_Master_of_Memory/">Art of Memory — International Master of Memory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Competitors in their own words</h5>
+        <ul>
+          <li><a href="https://mullenmemory.com/alex-mullen-memory-sports">Mullen Memory — Alex Mullen on palace rotation</a></li>
+          <li><a href="https://hub.jhu.edu/magazine/2020/fall/the-mnemonist/">Johns Hopkins Magazine — Mullen's 1,352-image system</a></li>
+          <li><a href="https://mwb.com/2016/03/08/interview-alex-mullen-2015-world-memory-champion/">Interview — Alex Mullen, 2015 world champion</a></li>
+          <li><a href="https://memory-sports.com/blog/interviews/interview-with-katie-kermode/">Memory-Sports — interview with Katie Kermode</a></li>
+          <li><a href="https://bigthink.com/neuropsych/memory-sports-loci/">Big Think — Kermode on her number images</a></li>
+          <li><a href="https://www.cnbc.com/2020/01/09/usa-memory-champion-nelson-dellis-how-to-improve-your-memory.html">CNBC — Nelson Dellis on daily practice</a></li>
+          <li><a href="https://tim.blog/2013/02/07/how-to-memorize-a-shuffled-deck-of-cards-in-less-than-60-seconds/">Ed Cooke's card method, via Tim Ferriss</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Research</h5>
+        <ul>
+          <li><a href="https://www.nature.com/articles/nn988">Maguire et al. (2003), <em>Nature Neuroscience</em> — routes to remembering</a></li>
+          <li><a href="https://www.cell.com/fulltext/S0896-6273(17)30087-9">Dresler et al. (2017), <em>Neuron</em> — mnemonic training reshapes brain networks</a></li>
+          <li><a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4568341/">Mallow et al. (2015), <em>Frontiers in Systems Neuroscience</em></a></li>
+          <li><a href="https://arxiv.org/html/2504.06747">An introduction to memory competitions, records and techniques (2025 preprint)</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><strong>On accuracy:</strong> championship results and world records here were compiled from the sources listed above and are current as of the revisions consulted; records move constantly and are tracked live by the WMSC and IAM statistics sites. Championship formats also differ between the two federations and by competition level.</p>
+    <p>All technique descriptions are paraphrased from the linked sources. Individual competitors' systems are personal and vary in detail — the tables here show the published forms.</p>
+    <p style="margin:0">Built with vanilla HTML, CSS and JavaScript. No libraries, no frameworks.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ==========================================================
+     PARALLAX
+     ----------------------------------------------------------
+     Each decor layer carries data-speed = s (0 < s < 1).
+     Offset applied:   y = -(scrollY * s)
+     The page itself moves at s = 1, so a layer at s = 0.2 lags
+     the content by 80% of the scroll distance and reads as
+     "far away"; s = 0.6 lags by 40% and reads as "nearer".
+     Negative sign because translating up while the page scrolls
+     down is what produces the lag.
+
+     Reads of scrollY are cached and the writes are batched into
+     one requestAnimationFrame callback, so we never interleave
+     a read and a write in the same frame (that's what causes
+     forced synchronous layout, a.k.a. layout thrashing).
+     translate3d keeps every layer on its own compositor layer.
+     ========================================================== */
+  var layers = Array.prototype.slice.call(document.querySelectorAll("[data-speed]"));
+  var ticking = false;
+  var lastY = 0;
+
+  function applyParallax() {
+    for (var i = 0; i < layers.length; i++) {
+      var el = layers[i];
+      var speed = parseFloat(el.getAttribute("data-speed")) || 0;
+      el.style.transform = "translate3d(0," + (-lastY * speed).toFixed(2) + "px,0)";
+    }
+    ticking = false;
+  }
+
+  function onScroll() {
+    lastY = window.scrollY || window.pageYOffset;
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(applyParallax);
+    }
+  }
+
+  if (!reduced && layers.length) {
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  /* ==========================================================
+     HERO ENTRANCE — stagger stats after first paint
+     ========================================================== */
+  var hero = document.querySelector(".hero");
+  if (hero) {
+    if (reduced) {
+      hero.classList.add("is-ready");
+    } else {
+      requestAnimationFrame(function () {
+        hero.classList.add("is-ready");
+      });
+    }
+  }
+
+  if (reduced) {
+    Array.prototype.forEach.call(document.querySelectorAll("animateMotion"), function (el) {
+      try { el.endElement(); } catch (e) {}
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+
+  /* ==========================================================
+     SVG PATH DRAWING
+     ----------------------------------------------------------
+     Each animated path declares pathLength="1". The browser
+     rescales that path's dash units so its true geometric length
+     equals 1, which means:
+        stroke-dasharray: 1   -> one dash exactly as long as the path
+        stroke-dashoffset: 1  -> that dash is shifted fully off the
+                                 start, so nothing is visible
+        stroke-dashoffset: 0  -> the dash sits over the whole path
+     Transitioning offset from 1 to 0 therefore sweeps the stroke
+     into existence from its start point. Without pathLength we'd
+     have to call getTotalLength() per path and set the numbers
+     individually; normalising lets one CSS rule cover all of them.
+     ========================================================== */
+  var stage = document.getElementById("stage");
+  var stopsStrip = document.getElementById("stops-strip");
+  function lightPalace() {
+    if (!stage) return;
+    stage.classList.add("is-drawn");
+    if (stopsStrip) stopsStrip.classList.add("is-lit");
+    if (!reduced) {
+      Array.prototype.forEach.call(stage.querySelectorAll(".traveler animateMotion"), function (el) {
+        try { el.beginElement(); } catch (e) {}
+      });
+    }
+  }
+  if (stage) {
+    if (reduced || !("IntersectionObserver" in window)) {
+      lightPalace();
+    } else {
+      new IntersectionObserver(function (entries, obs) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            lightPalace();
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.3 }).observe(stage);
+    }
+  }
+
+  /* ==========================================================
+     SCROLL REVEALS — opacity + transform only
+     ========================================================== */
+  var reveals = document.querySelectorAll(".reveal");
+  if (reduced || !("IntersectionObserver" in window)) {
+    Array.prototype.forEach.call(reveals, function (el) { el.classList.add("in"); });
+  } else {
+    var ro = new IntersectionObserver(function (entries, obs) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
+    Array.prototype.forEach.call(reveals, function (el) { ro.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>
